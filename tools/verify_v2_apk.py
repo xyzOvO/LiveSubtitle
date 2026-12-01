@@ -25,9 +25,13 @@ EXPECTED = [
     'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/decoder-epoch-99-avg-1.onnx',
     'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/joiner-epoch-99-avg-1.int8.onnx',
     'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/tokens.txt',
-    'assets/asr/sherpa-onnx-whisper-tiny.en/tiny.en-encoder.int8.onnx',
-    'assets/asr/sherpa-onnx-whisper-tiny.en/tiny.en-decoder.int8.onnx',
-    'assets/asr/sherpa-onnx-whisper-tiny.en/tiny.en-tokens.txt',
+    'assets/asr/sherpa-onnx-whisper-base.en/base.en-encoder.int8.onnx',
+    'assets/asr/sherpa-onnx-whisper-base.en/base.en-decoder.int8.onnx',
+    'assets/asr/sherpa-onnx-whisper-base.en/base.en-tokens.txt',
+    'assets/asr/sherpa-onnx-paraformer-zh-2024-03-09/model.int8.onnx',
+    'assets/asr/sherpa-onnx-paraformer-zh-2024-03-09/tokens.txt',
+    'assets/punct/model.int8.onnx',
+    'assets/punct/tokens.json',
 ]
 MT_BASE = [
     'encoder_model.onnx', 'decoder_model.onnx',

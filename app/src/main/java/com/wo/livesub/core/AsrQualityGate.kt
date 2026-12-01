@@ -117,6 +117,11 @@ internal object AsrQualityGate {
         // 后续规则只对英语生效。
         if (lang == "ja") return Verdict(text, null)
 
+        // 中文侧走 paraformer：不出标点、无空格分词，下面的词级规则（虚词、大小写）
+        // 一条都用不上。这里只保留「整句说两遍」的字符级折叠，
+        // 收紧阈值等真机 CER 数据再定。
+        if (lang == "zh") return Verdict(collapseRepeatChars(text), null)
+
         val words = text.split(WHITESPACE).filter { it.isNotBlank() }
         if (words.size < 2) return Verdict(text, null)
 
@@ -177,4 +182,20 @@ internal object AsrQualityGate {
 
     private fun tokenOf(word: String): String =
         NON_TOKEN.replace(word.lowercase(), "")
-}
+
+    /**
+     * 中文没有空格，词级折叠（collapseRepeat）用不上；这里只处理最典型的一种：
+     * 同一句连着说两遍，例如「今天天气不错今天天气不错」。
+     * 周期取 [4, 半长]，要求对齐率 ≥80% 才折叠；正常口语的刻意重复一般不到半句长。
+     */
+    private fun collapseRepeatChars(text: String): String {
+        val n = text.length
+        if (n < 12) return text
+        for (p in (n / 2) downTo 4) {
+            val span = n - p
+            var match = 0
+            for (i in 0 until span) if (text[i] == text[i + p]) match++
+            if (match >= (span * 0.8f).toInt().coerceAtLeast(1)) return text.take(p)
+        }
+        return text
+    }}

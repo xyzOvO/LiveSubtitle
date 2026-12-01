@@ -221,13 +221,20 @@ check(all(normalize_ja(t) in entries for t in CORPUS_109),
 # ── 规则 3：VAD 断句门槛 ──────────────────────────────────────────────
 JA_SIL = const_float(asr, "MIN_SILENCE_DURATION_JA")
 EN_SIL = const_float(asr, "MIN_SILENCE_DURATION_EN")
-print("vad minSilence: ja=%.2fs en=%.2fs" % (JA_SIL, EN_SIL))
-check(JA_SIL > 0.4 and EN_SIL > 0.4, "both thresholds above legacy 0.4s")
-check(JA_SIL > EN_SIL, "ja waits longer than en")
+ZH_SIL = const_float(asr, "MIN_SILENCE_DURATION_ZH")
+print("vad minSilence: ja=%.2fs en=%.2fs zh=%.2fs" % (JA_SIL, EN_SIL, ZH_SIL))
+check(JA_SIL > 0.4 and EN_SIL > 0.4 and ZH_SIL > 0.4, "all thresholds above legacy 0.4s")
+# 日语门槛不再高于英语：0.75 那条来自「0.4s 出碎片」的旧结论，而那个结论量的是
+# QUIET_RMS 的 160ms 能量判定，不是 VAD 的 min_silence。真机后果是自然停顿永远等不到，
+# 67% 的段靠 12s 硬上限切。现在 0.45 仍高于官方示例(0.25)与 rea-video(0.3)。
+check(JA_SIL >= 0.4, "ja silence threshold stays above 0.4s")
+check(JA_SIL < 0.6, "ja silence threshold is stricter than en at 0.6s")
 check(JA_SIL <= 0.8 and EN_SIL <= 0.8, "thresholds stay inside the 0.6-0.8s band")
 check("minSilenceDuration = minSilence," in asr, "VadModelConfig consumes the per-lang value")
 check(
-    re.search(r'if \(language == "ja"\) MIN_SILENCE_DURATION_JA else MIN_SILENCE_DURATION_EN', asr) is not None,
+    re.search(r'"ja" -> MIN_SILENCE_DURATION_JA', asr) is not None
+    and re.search(r'"zh" -> MIN_SILENCE_DURATION_ZH', asr) is not None
+    and re.search(r'else -> MIN_SILENCE_DURATION_EN', asr) is not None,
     "create() selects threshold by language",
 )
 

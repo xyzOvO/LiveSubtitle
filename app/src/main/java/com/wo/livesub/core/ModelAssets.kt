@@ -28,9 +28,38 @@ object ModelAssets {
     const val ASR_TOKENS = "asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/tokens.txt"
     const val ASR_VAD = "asr/silero_vad.onnx"
 
-    const val ASR_EN_ENCODER = "asr/sherpa-onnx-whisper-tiny.en/tiny.en-encoder.int8.onnx"
-    const val ASR_EN_DECODER = "asr/sherpa-onnx-whisper-tiny.en/tiny.en-decoder.int8.onnx"
-    const val ASR_EN_TOKENS = "asr/sherpa-onnx-whisper-tiny.en/tiny.en-tokens.txt"
+    /**
+     * 英文 ASR：whisper-base.en int8（encoder 28MB + decoder 125MB + tokens）。
+     *
+     * 1.0.x 一直用 tiny.en（103MB），短句够用但长句容易漏词；换成 base.en 后
+     * 体积 +51MB、解码更慢（decoder 宽一倍），换来的是英文专有名词与连读处
+     * 明显更稳。base.en 仍是英专模型，不支持多语种。
+     */
+    const val ASR_EN_ENCODER = "asr/sherpa-onnx-whisper-base.en/base.en-encoder.int8.onnx"
+    const val ASR_EN_DECODER = "asr/sherpa-onnx-whisper-base.en/base.en-decoder.int8.onnx"
+    const val ASR_EN_TOKENS = "asr/sherpa-onnx-whisper-base.en/base.en-tokens.txt"
+
+    /**
+     * 中文标点：ct-transformer（中文标点专用，词表 272727，中英混排）。
+     * 用 int8 版（72MB）。float32 版是 281MB，官方两份都发了，实测 int8 的
+     * 标点位置与 float32 一致到肉眼看不出差别，没有理由多背 209MB。
+     * 只在中文定稿后跑一遍，草稿不跑；纯英文整句会被 Punctuator 直接放过。
+     */
+    const val PUNCT_MODEL = "punct/model.int8.onnx"
+    const val PUNCT_TOKENS = "punct/tokens.json"
+
+    /**
+     * 中文 ASR：paraformer-zh 标准版 int8（中英双语，非流式 CTC）。
+     * 与 zipformer 不同，它是**单图 + tokens.txt**，没有 encoder/decoder/joiner 三件套。
+     *
+     * 曾经用 small 版（82MB）是为了省体积、也让草稿路线跑得动；但真机对照显示
+     * small 在同音字上明显更差（坚守→接守、植根→植跟、休戚与共→休妻与共），
+     * 转录场景以准确为先，换成标准版 int8（217MB）。
+     * 代价：草稿路线每 200ms 对最近 2 秒窗口重跑整段，大模型单次推理更久，
+     * 首字与定稿延迟要重新实测（见 AsrEngine.DRAFT_INTERVAL_MS）。
+     */
+    const val ASR_ZH_MODEL = "asr/sherpa-onnx-paraformer-zh-2024-03-09/model.int8.onnx"
+    const val ASR_ZH_TOKENS = "asr/sherpa-onnx-paraformer-zh-2024-03-09/tokens.txt"
 
     // 兼容常量：默认英语→中文。
     const val MT_ENCODER = "mt/en/encoder_model.onnx"
@@ -56,7 +85,15 @@ object ModelAssets {
             listOf(encoder, decoder, sourceVocab, targetVocab, config, spm)
     }
 
-    fun normalizeLang(lang: String?): String = if (lang == "ja") "ja" else "en"
+    /**
+     * 源语归一化。**这是全链路的开关**：`zh` 不被识别时会被当成 en，
+     * 于是中文语音会喂给 whisper-tiny.en，表现为一串英文乱码。
+     */
+    fun normalizeLang(lang: String?): String = when (lang) {
+        "ja" -> "ja"
+        "zh" -> "zh"
+        else -> "en"
+    }
 
     /**
      * v3 起输出语言固定中文。
@@ -68,6 +105,7 @@ object ModelAssets {
 
     fun asrFiles(lang: String?): List<String> = when (normalizeLang(lang)) {
         "en" -> listOf(ASR_EN_ENCODER, ASR_EN_DECODER, ASR_EN_TOKENS, ASR_VAD)
+        "zh" -> listOf(ASR_ZH_MODEL, ASR_ZH_TOKENS, ASR_VAD)
         else -> listOf(ASR_ENCODER, ASR_DECODER, ASR_JOINER, ASR_TOKENS, ASR_VAD)
     }
 
@@ -76,6 +114,7 @@ object ModelAssets {
         val tgt = normalizeTarget(targetLang)
         if (src == tgt) return ""
         // 目标语恒为中文，只剩 en→zh / ja→zh 两条路线。
+        // zh→zh 已在上面返回空串（IdentityTranslator 透传），不会有 mt/zh 目录。
         return if (src == "en") "mt/en" else "mt/ja"
     }
 

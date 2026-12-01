@@ -61,10 +61,13 @@ internal class SegmentMerger(
         /** 只有短到这个程度才考虑是半句；长句一律立即放行。 */
         const val SHORT_CHARS_JA = 12
         const val SHORT_CHARS_EN = 24
+        /** 中文按字算：10 字以内才可能是半句。 */
+        const val SHORT_CHARS_ZH = 10
 
         /** 合并后上限，远低于 MT 的 maxSourceLen=256，不给解码增加截断风险。 */
         const val MAX_MERGED_CHARS_JA = 48
         const val MAX_MERGED_CHARS_EN = 96
+        const val MAX_MERGED_CHARS_ZH = 40
 
         /**
          * 日语「话没说完」的收尾。只收**明确表示接续 / 中顿**的写法，
@@ -89,12 +92,28 @@ internal class SegmentMerger(
             " and", " but", " so", " because", " to", " of", " with",
             " that", " which", " if", " when", " while", " or", ",", " the", " a", " an"
         )
+
+        /**
+         * 中文半句：paraformer 不输出标点，所以这份判据在现状下**几乎永不命中**，
+         * 作用是为接上标点模型（ct-punc）后留口。刻意不收「的」「了」这类虚字，
+         * 否则大半短句都会被无谓 hold。
+         */
+        private val UNFINISHED_ZH = listOf("，", "、", "；", "：", ",")
     }
 
     private val japanese = lang == "ja"
-    private val shortChars = if (japanese) SHORT_CHARS_JA else SHORT_CHARS_EN
-    private val maxChars = if (japanese) MAX_MERGED_CHARS_JA else MAX_MERGED_CHARS_EN
-    private val joiner = if (japanese) "" else " "
+    private val chinese = lang == "zh"
+    private val shortChars = when {
+        japanese -> SHORT_CHARS_JA
+        chinese -> SHORT_CHARS_ZH
+        else -> SHORT_CHARS_EN
+    }
+    private val maxChars = when {
+        japanese -> MAX_MERGED_CHARS_JA
+        chinese -> MAX_MERGED_CHARS_ZH
+        else -> MAX_MERGED_CHARS_EN
+    }
+    private val joiner = if (japanese || chinese) "" else " "
 
     private var held: Pending? = null
     // 每次 hold 递增：超时的定时器只在序号仍匹配时才生效，
@@ -165,12 +184,16 @@ internal class SegmentMerger(
     private fun isUnfinished(p: Pending): Boolean {
         val t = p.source.trim()
         if (t.isEmpty() || t.length > shortChars) return false
-        return if (japanese) {
-            if (RESPONSE_JA.contains(t)) return false
-            UNFINISHED_JA.any { t.endsWith(it) }
-        } else {
-            val lower = t.lowercase()
-            UNFINISHED_EN.any { lower.endsWith(it) }
+        return when {
+            japanese -> {
+                if (RESPONSE_JA.contains(t)) return false
+                UNFINISHED_JA.any { t.endsWith(it) }
+            }
+            chinese -> UNFINISHED_ZH.any { t.endsWith(it) }
+            else -> {
+                val lower = t.lowercase()
+                UNFINISHED_EN.any { lower.endsWith(it) }
+            }
         }
     }
 }

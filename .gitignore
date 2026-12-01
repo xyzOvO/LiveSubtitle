@@ -9,6 +9,7 @@ local.properties
 # 模型权重与 AAR：体积 600 MB+，不入仓库，用 tools/ 下的脚本按需下载
 app/src/main/assets/asr/**/*.onnx
 app/src/main/assets/mt/**/*.onnx
+app/src/main/assets/punct/**/*.onnx
 local-maven/**/*.aar
 models/
 models/*.tar.bz2

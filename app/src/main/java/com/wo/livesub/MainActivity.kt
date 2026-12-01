@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnRetry: Button
     private lateinit var langJa: RadioButton
     private lateinit var langEn: RadioButton
+    private lateinit var langZh: RadioButton
     private lateinit var chkBilingual: CheckBox
     private lateinit var chkFastCut: CheckBox
     private lateinit var etTextInput: EditText
@@ -126,6 +127,7 @@ class MainActivity : AppCompatActivity() {
         btnRetry = findViewById(R.id.btn_retry)
         langJa = findViewById(R.id.lang_ja)
         langEn = findViewById(R.id.lang_en)
+        langZh = findViewById(R.id.lang_zh)
         chkBilingual = findViewById(R.id.chk_bilingual)
         chkFastCut = findViewById(R.id.chk_fast_cut)
         // 先恢复状态再挂监听，避免初始化时误触发一次写盘和 Toast。
@@ -141,6 +143,9 @@ class MainActivity : AppCompatActivity() {
         // 切换源语种时把复选框切到该语种自己的设置；运行中语言按钮是禁用的，不会中途串值。
         findViewById<RadioGroup>(R.id.lang_group).setOnCheckedChangeListener { _, _ ->
             syncFastCutForLang()
+            if (!SubtitleState.running.value) {
+                chkBilingual.isEnabled = selectedSourceLang() != "zh"
+            }
         }
         etTextInput = findViewById(R.id.et_text_input)
         btnTextTranslate = findViewById(R.id.btn_text_translate)
@@ -152,9 +157,12 @@ class MainActivity : AppCompatActivity() {
         setupGlossary()
     }
 
-    /** 快速模式按源语种分开存：ja / en 各记一次，互不串味。 */
-    private fun fastCutKey(lang: String): String =
-        if (lang == "ja") KEY_FAST_CUT_JA else KEY_FAST_CUT_EN
+    /** 快速模式按源语种分开存：ja / en / zh 各记一次，互不串味。 */
+    private fun fastCutKey(lang: String): String = when (lang) {
+        "ja" -> KEY_FAST_CUT_JA
+        "zh" -> KEY_FAST_CUT_ZH
+        else -> KEY_FAST_CUT_EN
+    }
 
     /**
      * 旧版（≤1.0.5）只有一个全局 fast_cut。升级后把它的值铺成两个语种的初值，
@@ -347,8 +355,10 @@ class MainActivity : AppCompatActivity() {
             btnStart.isEnabled = !s.running
             btnStop.isEnabled = s.running
             btnRetry.isEnabled = s.running
-            listOf(langJa, langEn, chkBilingual, chkFastCut)
+            listOf(langJa, langEn, langZh, chkFastCut)
                 .forEach { it.isEnabled = !s.running }
+            // 中文模式原文即译文，不给双语开关，避免出两行一样的内容。
+            chkBilingual.isEnabled = !s.running && selectedSourceLang() != "zh"
         }.launchIn(lifecycleScope)
     }
 
@@ -360,14 +370,22 @@ class MainActivity : AppCompatActivity() {
         val running: Boolean
     )
 
-    /** 默认英语：layout 中 lang_en checked=true；显式选日语才走 ja。 */
-    private fun selectedSourceLang(): String = if (langJa.isChecked) "ja" else "en"
+    /** 默认英语：layout 中 lang_en checked=true；显式选日语/中文才走 ja / zh。 */
+    private fun selectedSourceLang(): String = when {
+        langZh.isChecked -> "zh"
+        langJa.isChecked -> "ja"
+        else -> "en"
+    }
 
     /** v3 起输出语言固定中文，英日互译的模型已从 assets 裁掉。 */
     private fun selectedTargetLang(): String = "zh"
 
-    private fun selectedDisplayMode(): DisplayMode =
-        if (chkBilingual.isChecked) DisplayMode.BILINGUAL else DisplayMode.TRANSLATED
+    /** 中文源语原文即译文：强制单行，双语开关在该模式下不参与。 */
+    private fun selectedDisplayMode(): DisplayMode = when {
+        selectedSourceLang() == "zh" -> DisplayMode.SOURCE_ONLY
+        chkBilingual.isChecked -> DisplayMode.BILINGUAL
+        else -> DisplayMode.TRANSLATED
+    }
 
     private fun startFlow() {
         val needs = mutableListOf<String>()
@@ -446,6 +464,7 @@ class MainActivity : AppCompatActivity() {
         // 1.0.6 起按源语种分别记忆；旧 key 只用于一次性迁移，不再写入。
         const val KEY_FAST_CUT_JA = "fast_cut_ja"
         const val KEY_FAST_CUT_EN = "fast_cut_en"
+        const val KEY_FAST_CUT_ZH = "fast_cut_zh"
         const val KEY_FAST_CUT_LEGACY = "fast_cut"
     }
 }

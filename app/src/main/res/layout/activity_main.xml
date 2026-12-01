@@ -67,6 +67,16 @@
                     android:minHeight="44dp"
                     android:text="@string/source_japanese"
                     android:textColor="@color/ink_teal" />
+
+                <!-- 中文：原文即译文，不出译文行（源码 zh→zh 走 identity，不加载 MT）。 -->
+                <RadioButton
+                    android:id="@+id/lang_zh"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="44dp"
+                    android:text="@string/source_chinese"
+                    android:textColor="@color/ink_teal" />
             </RadioGroup>
 
             <!-- v3 起输出语言固定中文（英日互译模型已裁掉），不再给目标语言选项。 -->

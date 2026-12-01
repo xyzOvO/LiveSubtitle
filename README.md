@@ -45,13 +45,13 @@
 
 全程**没有任何联网请求**：APK 清单里根本没有 `INTERNET` 权限，想传也传不出去。
 
-支持 **英语 / 日语 → 中文**。识别用 whisper-tiny.en 与 ReazonSpeech zipformer，翻译用两套 Marian ONNX 小模型，全部随 APK 预置，装好就能离线用。
+支持 **英语 / 日语 / 中文**。识别用 whisper-base.en、ReazonSpeech zipformer 与 Paraformer-zh；英语、日语走两套 Marian ONNX 小模型翻成中文，中文直接转写（不进翻译），定稿再补一遍离线标点。全部随 APK 预置，装好就能离线用。
 
 > [!WARNING]
 > **请勿用于付费课程、院线片源或任何需要授权的内容的转录与二次分发。** 本项目只为「自己看外语内容时听懂」这一件事，不做 DRM 绕过，也不提供任何规避版权保护的路径。
 
 > [!NOTE]
-> 代码以 **MIT** 发布；随包的模型权重（whisper / ReazonSpeech / Silero VAD / Marian）各自遵循上游许可，**再分发前请自行核对**。README 里写的延迟与 CPU 数字都不是估算值，是天玑/骁龙真机上的实测，来源见 [📊 实测数据](#bench)。
+> 代码以 **MIT** 发布；随包的模型权重（whisper / ReazonSpeech / Paraformer / ct-transformer 标点 / Silero VAD / Marian）各自遵循上游许可，**再分发前请自行核对**。README 里写的延迟与 CPU 数字都不是估算值，是天玑/骁龙真机上的实测，来源见 [📊 实测数据](#bench)。
 
 ---
 
@@ -59,10 +59,10 @@
 
 ## 📲 下载
 
-> **系统要求**：Android 10（API 29）及以上，**arm64-v8a**，安装包约 **768 MB**（模型 709 MB 全在包里）。首次安装需在系统里允许「安装未知来源应用」。
+> **系统要求**：Android 10（API 29）及以上，**arm64-v8a**，安装包约 **1.1 GB**（模型 1.03 GB 全在包里）。首次安装需在系统里允许「安装未知来源应用」。
 
 - **[Releases](https://github.com/xyzOvO/LiveSubtitle/releases/latest)** 下载最新 APK（debug 签名，可直接安装）
-- 也可以自行构建（见 [🛠 构建](#build)），但需要先下载 709 MB 模型，耗时主要在网络上
+- 也可以自行构建（见 [🛠 构建](#build)），但需要先下载 1.03 GB 模型，耗时主要在网络上
 
 > 装好之后，**主界面最底部常驻一行 `github.com/xyzOvO/LiveSubtitle · 查看新版本`**，点一下直接跳系统浏览器。
 > 想确认自己装的是不是最新版，从这一行过去看一眼就行，不必记住版本号。
@@ -76,7 +76,7 @@
 
 用法：先点「开始字幕」并授权，再切到要看的直播或视频 App，浮层会一直悬在画面上。
 
-> 切换源语音（英语 ↔ 日语）前请先点「停止」，运行中改语向不会热切换——旧会话的模型已经按原语向加载好了。
+> 切换源语音（英语 / 日语 / 中文）前请先点「停止」，运行中改语向不会热切换——旧会话的模型已经按原语向加载好了。
 
 ---
 
@@ -89,7 +89,8 @@
 | 功能 | 说明 |
 |---|---|
 | **系统内录** | `MediaProjection` + `AudioPlaybackCapture`，直接抓设备播放的音频；不需要 root，不用外放给麦克风听 |
-| **两种源语** | 英语（whisper-tiny.en，int8）、日语（ReazonSpeech zipformer，int8）；切语向时同步换 ASR 与 MT 资产 |
+| **三种源语** | 英语（whisper-base.en，int8）、日语（ReazonSpeech zipformer，int8）、中文（Paraformer-zh，int8）；切语向时同步换 ASR 资产，中文不需要 MT |
+| **中文标点** | 中文定稿后过一遍 ct-transformer（int8，72 MB）补标点；Paraformer 输出是无标点长串，不加标点读起来就是一串字。纯英文整句会被判据直接放过，不会被硬塞中文标点 |
 | **本地神经翻译** | Marian ONNX，`en→zh` / `ja→zh` 两套；全程 ONNX Runtime CPU 推理，零联网 |
 | **草稿先上屏** | 说话过程中每 1.2 秒用最近 2 秒音频先译一版带 `…` 的草稿行，定稿到了整句替换；首字中位从 4.2 秒降到 **0.65 秒** |
 | **双语显示** | 勾选后历史、复制、SRT、浮层都同时显示原文与译文 |
@@ -117,7 +118,7 @@
 |---|---|
 | **文字翻译** | 主界面输入框（上限 500 字），用同一套本地模型翻译，语向沿用上方选择；可复制译文 |
 | **译名对照** | 每行一组「标准译名=别名1\|别名2」，译文里出现别名就统一成标准译名。小模型逐句独立翻译，同一部片里 Elena 才不会一会儿「艾琳娜」一会儿「埃琳娜」。运行中改表，下一句就生效 |
-| **快速模式** | 单句上限从 12 秒压到 **4 秒**，字幕更快但可能断在词间；默认关，开关在「双语显示」下面，日语 / 英语各记一次 |
+| **快速模式** | 单句上限从 12 秒压到 **6 秒**，字幕更快但可能断在词间；默认关，开关在「双语显示」下面，日语 / 英语各记一次 |
 | **状态如实** | 服务没跑、权限没给、抓不到声音、模型加载失败、队列过载保留原文，主界面状态卡都直接说，不写「一切正常」 |
 
 ---
@@ -131,7 +132,7 @@
 | 位置 | 区域 | 展示内容 |
 |---|---|---|
 | 1 | 状态卡 | 「未启动 · 运行时零联网」/「采集中 · 英语 → 中文 · 神经翻译（本地 ONNX · 运行时零联网）」/「未采到声音：对方 App 可能禁止音频采集」；过载时追加「· 过载保留 N 句原文」 |
-| 2 | 源语音 | 两选一：英语（默认）/ 日语 |
+| 2 | 源语音 | 三选一：英语（默认）/ 日语 / 中文；选中文时「双语显示」自动置灰（原文即译文） |
 | 3 | 双语显示 | 勾选后原文与译文一起显示 |
 | 4 | 快速模式 | 长句提前切分，字幕更快、可能断句；切换后提示「重新开始字幕后生效」 |
 | 5 | 主按钮 | 「开始字幕」深色实心 / 「停止」描边 |
@@ -170,8 +171,9 @@
 
 | 源语音 → 输出 | ASR | 翻译 | assets 目录 | 体积 |
 |---|---|---|---|---|
-| 英语 → 中文 | `sherpa-onnx-whisper-tiny.en`（int8） | `Xenova/opus-mt-en-zh` 量化版 + `>>cmn_Hans<<` 前缀 + KV cache | `asr/sherpa-onnx-whisper-tiny.en`、`mt/en` | 99 M + 168 M |
+| 英语 → 中文 | `sherpa-onnx-whisper-base.en`（int8） | `Xenova/opus-mt-en-zh` 量化版 + `>>cmn_Hans<<` 前缀 + KV cache | `asr/sherpa-onnx-whisper-base.en`、`mt/en` | 153 M + 168 M |
 | 日语 → 中文 | `sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01`（int8） | `ruozhi521/shiyin-mt-ja-zh-onnx` 的 v4 微调权重 + 反推重导的成对图（KV cache） | `asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01`、`mt/ja` | 162 M + 281 M |
+| 中文（转写） | `sherpa-onnx-paraformer-zh-2024-03-09`（int8）+ `sherpa-onnx-punct-ct-transformer-zh-en`（int8） | 不进 MT（源语=目标语，走 identity） | `asr/sherpa-onnx-paraformer-zh-2024-03-09`、`punct` | 217 M + 72 M |
 | 语音活动检测 | `silero_vad.onnx` | — | `asr/silero_vad.onnx` | 632 K |
 
 每套 MT 资产含 `encoder_model.onnx`、`decoder_model.onnx`、`source_vocab.tsv`、`target_vocab.tsv`、`config.tsv`、`spm.tsv`；`mt/en` 与 `mt/ja` 都另有 `decoder_with_past_model_quantized.onnx`（首步图产 `present.*`，后续步用 KV cache 续写）。`spm.tsv` 六列：`piece<TAB>score<TAB>type<TAB>unk_penalty<TAB>model_type<TAB>unk_id`。
@@ -246,7 +248,7 @@ Releases 里目前挂的是 **debug 签名**的 APK。换正式签名包必须�
 被抓的那个 App 不允许被录。`AudioPlaybackCapture` 只能抓 `allowAudioPlaybackCapture=true` 的应用，很多播放器、部分直播 App、以及所有 DRM 内容都是禁止的（`ALLOW_CAPTURE_BY_NONE`）。这是对方的策略，不是本应用能绕过的——本项目不做任何合规绕过。
 
 **Q：字幕总是慢半拍，说话的人说完才出字？**
-这是架构决定的：ASR 要等句末静音才定稿（日语 0.75 秒 / 英语 0.6 秒，按语种取），所以「定稿路线」的延迟 ≈ 这句话说了多久 + 0.5 秒。真正的解法是草稿译文——说话过程中先译一版带 `…` 的行，中位 0.65 秒就能看到字，代价是草稿会被整句改写。觉得还不够快可以打开「快速模式」，用 4 秒硬切换取更快。
+这是架构决定的：ASR 要等句末静音才定稿（日语 0.45 秒 / 英中 0.6 秒，按语种取），所以「定稿路线」的延迟 ≈ 这句话说了多久 + 0.5 秒。真正的解法是草稿译文——说话过程中先译一版带 `…` 的行，中位 0.65 秒就能看到字，代价是草稿会被整句改写。觉得还不够快可以打开「快速模式」，用 6 秒硬切换取更快。
 
 **Q：为什么偶尔会冒出「嗯」「不过」这种很短的字幕？**
 多数时候是原文本来就短（应答词、句尾碎片），不是译文被砍短——MT 的解码上限从未对长句生效，真机日志里 `steps==limit` 全部发生在 2–4 token 的超短输入上。1.0.7 起 VAD 断句门槛按语种抬高，1.0.8 又加了短段合并：只有「明显没说完的半句」才等 1.2 秒内的下一句并成一句再翻译，纯应答词立刻放行，避免把不同对话轮次混成一句。合并行取首段起点到末段终点，SRT 不会错位。
@@ -306,7 +308,7 @@ AudioRecord ──► 有界帧队列（ArrayBlockingQueue，满则丢最旧）
 ASR worker 线程（单线程串行）
    ├─ Silero VAD 逐 512 采样判定起段
    ├─ 段内用 RMS 判静音（VAD 在 minSilence 窗口内恒为 true，不能用来切句）
-   ├─ 满 12 秒 / 快速模式满 4 秒 / 静音 0.75 秒(ja) 或 0.6 秒(en) → 定稿
+   ├─ 满 12 秒(zh) / 6 秒(ja、快速模式) / 静音 0.45 秒(ja) 或 0.6 秒(en、zh) → 定稿
    ├─ 每 200 ms 用最近 2 秒音频跑一次草稿识别
    └─ 超长段按 12 秒切片识别再拼接
    ▼

@@ -29,6 +29,7 @@ import com.wo.livesub.core.IdentityTranslator
 import com.wo.livesub.core.ModelAssets
 import com.wo.livesub.core.NeuralTranslator
 import com.wo.livesub.core.OverlayController
+import com.wo.livesub.core.Punctuator
 import com.wo.livesub.core.SegmentMerger
 import com.wo.livesub.core.StaleTranslationException
 import com.wo.livesub.core.SubtitleLine
@@ -79,6 +80,38 @@ class SubtitleService : Service(), AsrListener {
         // 草稿是「最近 2 秒窗口」重识别，同一句会被反复吐出来；只是往后多出几个字时
         // 译文开头不会变，再翻一遍纯属白烧 CPU。差值小于这个数就跳过。
         private const val DRAFT_EXTEND_SKIP_CHARS = 6
+        // 短于这个字数的草稿整体不推（原文和译文都不推）。
+        // 真机日语实测：57 条草稿里 22% 是 ≤4 字的碎片（「うん」「はい」「えっと」），
+        // 译文一律是「嗯」「是的」，只在冲屏，没有信息量；38% 带省略号，同样是半句硬翻。
+        // 门槛必须卡在 onDraft —— 只拦译文的话浮层会剩下一行没有译文的光秃原文。
+        // 定稿不走这道闸，短句「はい」在定稿时照样会显示。
+        private const val DRAFT_MIN_CHARS = 5
+        /**
+         * 英文草稿的碎片判据（字符数对英文无效：`We have` 有 7 字符、`It's a` 有 6 字符，
+         * 全都过得了 DRAFT_MIN_CHARS，但翻出来是「我们有」「是个」）。
+         * 真机 294 条英文草稿：≤2 词占 27%、以虚词结尾占 20%。
+         */
+        private val EN_DRAFT_STOPWORDS = setOf(
+            "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+            "am", "my", "your", "his", "her", "its", "our", "their",
+            "we", "i", "you", "he", "she", "they", "it", "us", "them", "him",
+            "of", "to", "in", "on", "at", "by", "with", "for", "from", "into",
+            "and", "or", "but", "so", "if", "as", "that", "this", "these", "those",
+            "have", "has", "had", "do", "does", "did",
+            "will", "would", "can", "could", "should", "may", "might", "must",
+            "not", "no", "yes", "very", "just", "also", "then", "than",
+        )
+        private const val EN_DRAFT_MIN_WORDS = 3
+
+        /** 英文草稿太碎：词数不够，或停在虚词上（`in your seat. He was an` 这种）。 */
+        private fun englishDraftTooThin(text: String): Boolean {
+            val words = text.trim().split(WHITESPACE_RE).filter { it.isNotEmpty() }
+            if (words.size < EN_DRAFT_MIN_WORDS) return true
+            val tail = words.last().trim('.', ',', '!', '?', ';', ':', '"', '\'').lowercase()
+            return tail in EN_DRAFT_STOPWORDS
+        }
+
+        private val WHITESPACE_RE = Regex("\\s+")
     }
 
     /** 浮层一次刷新所需的四路状态，避免 combine 里嵌套 Triple。 */
@@ -294,7 +327,11 @@ class SubtitleService : Service(), AsrListener {
     }
 
     private fun baseStatus(): String {
-        val from = if (sourceLang == "en") getString(R.string.lang_english) else getString(R.string.lang_japanese)
+        val from = when (sourceLang) {
+            "ja" -> getString(R.string.lang_japanese)
+            "zh" -> getString(R.string.lang_chinese)
+            else -> getString(R.string.lang_english)
+        }
         val to = when (targetLang) {
             "ja" -> getString(R.string.lang_japanese)
             "en" -> getString(R.string.lang_english)
@@ -388,6 +425,22 @@ class SubtitleService : Service(), AsrListener {
                 Log.w(PERF_TAG, "warmup failed label=${engine.label}")
             }
 
+            // 标点模型预热：ct-transformer 是 285MB float32，首次加载实测 900ms，
+            // 不预热的话这笔开销要落第一句中文上（用户正在等第一行字）。
+            // 放在 IO 线程且让 300ms 路，避开 ASR/MT 自己的 warmup 抢 CPU。
+            if (sourceLang == "zh") {
+                launch(Dispatchers.IO) {
+                    delay(300L)
+                    val p0 = SystemClock.elapsedRealtime()
+                    try {
+                        Punctuator.punctuate(this@SubtitleService, "预热标点模型")
+                        Log.i(PERF_TAG, "punctWarmMs=${SystemClock.elapsedRealtime() - p0}")
+                    } catch (_: Throwable) {
+                        Log.w(PERF_TAG, "punctWarm failed")
+                    }
+                }
+            }
+
             while (isActive) {
                 var item = pending.receive()
                 // 过载保护：只译最新的待译版本；被跳过的定稿句以原文落行，不直接丢句。
@@ -464,7 +517,8 @@ class SubtitleService : Service(), AsrListener {
                 Log.i(
                     PERF_TAG,
                     "sentenceMs=${SystemClock.elapsedRealtime() - finalAtMs} " +
-                        "ok=${translated != null} label=${engine.label}"
+                        "ok=${translated != null} label=${engine.label} " +
+                        "src=${item.source.take(48)} dst=${translated?.take(56) ?: ""}"
                 )
 
                 if (!isActive || latestRequested.get() != activeVersion.get()) {
@@ -538,6 +592,16 @@ class SubtitleService : Service(), AsrListener {
     }
 
     override fun onDraft(text: String) {
+        // 碎片草稿直接丢掉，连原文都不刷。
+        // 丢掉之后浮层保持上一句不动，比每 200ms 闪一次「嗯」/「It's a」要稳。
+        // 判据按语种分：中日按字（假名/汉字一个字就是一个信息单位），
+        // 英文按词数 + 结尾词性（字符数对英文完全无效）。
+        val tooThin = if (sourceLang == "en") {
+            englishDraftTooThin(text)
+        } else {
+            text.trim().length < DRAFT_MIN_CHARS
+        }
+        if (tooThin) return
         // 原文立即显示；译文由草稿翻译异步补上，不阻塞 ASR 的 200ms 草稿节奏。
         SubtitleState.setDraft(text)
         maybeTranslateDraft(text)
@@ -583,7 +647,13 @@ class SubtitleService : Service(), AsrListener {
                 SubtitleState.setDraftTranslation(fixed)
                 val at = SystemClock.elapsedRealtime()
                 // 草稿译文落地耗时：用来确认它没有把定稿链路拖慢。
-                Log.i(PERF_TAG, "draftTransMs=${at - t0} chars=${fixed.length}")
+                // 带上原文/译文：真机评质量时唯一的取样口（浮层是 overlay 窗口，
+                // uiautomator 抓不到，截图又没法逐条对齐）。
+                Log.i(
+                    PERF_TAG,
+                    "draftTransMs=${at - t0} chars=${fixed.length} " +
+                        "src=${text.take(40)} dst=${fixed.take(48)}"
+                )
                 if (!draftFirstLogged && speechStartWallMs > 0L) {
                     draftFirstLogged = true
                     // 新口径：开口 → 屏幕上出现第一句（草稿）译文。
@@ -616,8 +686,18 @@ class SubtitleService : Service(), AsrListener {
         SubtitleState.setDraft("")
         SubtitleState.setPartialTranslation("")
         val version = latestRequested.incrementAndGet()
+        // 中文在这补标点：paraformer 出的是无标点长串，落地前补一遍才好当字幕读。
+        // 只有定稿走这一步，草稿（每 200ms 重刷）不补，避免白烧 CPU 和标点闪烁。
+        val sourceText = if (sourceLang == "zh") {
+            val p0 = SystemClock.elapsedRealtime()
+            val fixed = Punctuator.punctuate(this, p.source)
+            Log.i(PERF_TAG, "punctMs=${SystemClock.elapsedRealtime() - p0} chars=${p.source.length}->${fixed.length} out=${fixed.take(80)}")
+            fixed
+        } else {
+            p.source
+        }
         val segment = PendingSegment(
-            version, p.source, p.startMs, p.endMs,
+            version, sourceText, p.startMs, p.endMs,
             finalAtMs = p.finalAtMs,
             speechStartWallMs = p.speechStartWallMs
         )
@@ -650,6 +730,7 @@ class SubtitleService : Service(), AsrListener {
         mainScope.cancel()
         try { audio?.close() } catch (_: Throwable) {}
         try { asr?.close() } catch (_: Throwable) {}
+        Punctuator.release()
         try { translator?.close() } catch (_: Throwable) {}
         try { overlay?.dismiss() } catch (_: Throwable) {}
         try { projection?.stop() } catch (_: Throwable) {}

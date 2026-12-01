@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineParaformerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -72,6 +73,11 @@ class AsrEngine private constructor(
         // 改由 worker 按墙钟强制 flush；12 秒同时是单次识别的安全上界。
         private const val MAX_SEGMENT_MS = 12_000L
         private const val MAX_RECOGNIZE_SAMPLES = SAMPLE_RATE * 12
+        // 日语上限单独压到 6 秒。真机 111 条数据：段长中位 12.36s、67% 是 forced，
+        // 意味着字幕永远晚一整句（12.4s + 0.6s 识别 ≈ 13 秒）。
+        // 6 秒对齐社区做法（sherpa 官方示例 5s、rea-video 的 MAX_SENTENCE_S 6s），
+        // 一屏字幕 40–50 字也够读完，段短了反而更容易落在句末。
+        private const val MAX_SEGMENT_MS_JA = 6_000L
         // VAD 一窗的实际时长（512 / 16000 ≈ 32ms），用来把静音累积换算成毫秒。
         private const val VAD_FRAME_MS = VAD_WINDOW * 1000L / SAMPLE_RATE
         // 快速模式：自然停顿只有 0.4s 才认定句末，长句因此要干等一整句。
@@ -79,17 +85,27 @@ class AsrEngine private constructor(
         private const val FAST_CUT_AFTER_MS = 2_500L
         private const val FAST_CUT_SILENCE_MS = 160L
         // 影视 / 纪录片几乎全程铺背景音乐，段内没有真正的静音，能量判定失效（实测 fastCut 0 次）。
-        // 所以快速模式再加一条硬上限：说满 4 秒无条件切句，宁可断在词间也要跟上画面。
-        private const val FAST_MAX_SEGMENT_MS = 4_000L
+        // 所以快速模式再加一条硬上限：说满这么久无条件切句。
+        // 原先是 4s，真机对着英文纪录片实测发现 4s 常常切在词中间
+        // （"It is extremely difficult to visit the m…"），段被截断后 whisper 会把
+        // 半截词当成完整词解码，翻译质量跟着塌。6s 是折中：仍有上限保证跟得上画面，
+        // 又把「词中间切断」的概率压下去。想更准就去界面取消快速模式走 12s。
+        private const val FAST_MAX_SEGMENT_MS = 6_000L
         // 短停顿判定用能量而不是 vad.isSpeechDetected()：Silero 在 minSilenceDuration
         // 窗口内会一直保持「检测到语音」，拿不到 160ms 级别的换气停顿（实测 fastCut 从不触发）。
         private const val QUIET_RMS = 0.012f
-        // VAD 断句门槛按语种分开：日语无词间空格、句内换气比英语长，0.4s 在真机日语
-        // 闲聊 / BGM 下仍会把一句切成「うん」「ああ」这类 2–7 字碎片（15:20 实测：
-        // 7 条定稿 chars 中位 4、段长 1.1–3.8s，MT 从未截断）。英语有词间停顿，
-        // 且快速模式另有 2.5s+160ms 短静音切句，抬太高只会拖慢定稿。
-        private const val MIN_SILENCE_DURATION_JA = 0.75f
+        // VAD 断句门槛按语种分开。
+        // 日语原先 0.75s：当时那条「0.4s 会切出 2–7 字碎片」的结论，切分判据其实是
+        // QUIET_RMS 的 160ms 能量判定（fastCut 专用），不是 VAD 自己的 min_silence。
+        // 两个东西混淆后门槛被抬到 0.75s，自然停顿永远等不到，只能靠 12s 硬上限切
+        // ——日语真机 111 条里 67% 是 forced、段长中位 12.36s。
+        // 0.45s 仍比 sherpa 官方示例（0.25）与 rea-video（0.3）保守，留了实时余量。
+        private const val MIN_SILENCE_DURATION_JA = 0.45f
         private const val MIN_SILENCE_DURATION_EN = 0.6f
+        // 中文：转录场景以准确为先。VAD 切得越碎，paraformer 的可解码上下文越少，同音字越多；
+        // 真机实测这段宣讲根本没有换气停顿（0.5s 与 0.6s 都由 12s 硬上限兜底），
+        // 所以回到 0.6s，不在「切碎」上做优化。
+        private const val MIN_SILENCE_DURATION_ZH = 0.6f
         // 接缝去重：VAD 段两端自带 padding，硬切后下一段的开头会重新包含上一段尾部，
         // 识别出来就是「上一句的尾巴又说了一遍」。取上句末尾这么多字符做比对。
         private const val SEAM_TAIL_CHARS = 40
@@ -99,6 +115,9 @@ class AsrEngine private constructor(
         // 按语种分开后日语侧才真正启得动接缝去重，阈值仍明显高于刻意口语重复。
         private const val MIN_OVERLAP_CHARS_EN = 8
         private const val MIN_OVERLAP_CHARS_JA = 5
+        // 中文取 6：介于 en(8 字符≈2 词) 与 ja(5 假名≈4 词) 之间，对应约 2–3 个中文词。
+        // 同样是底稿值，接缝去重对 zh 的真实触发率要靠 logcat 的 seam FIX 观察后再调。
+        private const val MIN_OVERLAP_CHARS_ZH = 6
         // 去重后剩不下这么多字符，说明整段都是上一句的尾巴，直接丢弃。
         private const val MIN_KEEP_CHARS = 3
         private const val TAG = "LiveSubAsr"
@@ -118,14 +137,18 @@ class AsrEngine private constructor(
         ): AsrEngine? {
             val language = ModelAssets.normalizeLang(lang)
             if (!ModelAssets.asrPresent(context, language)) return null
-            val minSilence = if (language == "ja") MIN_SILENCE_DURATION_JA else MIN_SILENCE_DURATION_EN
+            val minSilence = when (language) {
+                "ja" -> MIN_SILENCE_DURATION_JA
+                "zh" -> MIN_SILENCE_DURATION_ZH
+                else -> MIN_SILENCE_DURATION_EN
+            }
             // 参数落盘日志：真机回看时能直接确认这一路用的是哪档门槛。
             Log.i(TAG, "vad config lang=$language minSilence=${minSilence}s maxSpeech=20s fastCut=$fastCut")
             var recognizer: OfflineRecognizer? = null
             var vad: Vad? = null
             try {
-                val modelConfig = if (language == "en") {
-                    OfflineModelConfig(
+                val modelConfig = when (language) {
+                    "en" -> OfflineModelConfig(
                         whisper = OfflineWhisperModelConfig(
                             encoder = ModelAssets.ASR_EN_ENCODER,
                             decoder = ModelAssets.ASR_EN_DECODER,
@@ -138,8 +161,21 @@ class AsrEngine private constructor(
                         provider = "cpu",
                         modelType = "whisper"
                     )
-                } else {
-                    OfflineModelConfig(
+
+                    // 中文：paraformer 是单图 CTC（没有 encoder/decoder/joiner 拆分）。
+                    // 输出是纯字序列、不带标点；标点模型留给下一步，这一版先确保链路能出字。
+                    "zh" -> OfflineModelConfig(
+                        paraformer = OfflineParaformerModelConfig(
+                            model = ModelAssets.ASR_ZH_MODEL
+                        ),
+                        tokens = ModelAssets.ASR_ZH_TOKENS,
+                        numThreads = 2,
+                        debug = false,
+                        provider = "cpu",
+                        modelType = "paraformer"
+                    )
+
+                    else -> OfflineModelConfig(
                         transducer = OfflineTransducerModelConfig(
                             encoder = ModelAssets.ASR_ENCODER,
                             decoder = ModelAssets.ASR_DECODER,
@@ -206,8 +242,11 @@ class AsrEngine private constructor(
     private var lastTail = ""
     private var dedupeNext = false
     /** 接缝去重阈值按语种取：ja 假名密度高，8 字门槛几乎永远够不着。 */
-    private val minOverlapChars =
-        if (language == "ja") MIN_OVERLAP_CHARS_JA else MIN_OVERLAP_CHARS_EN
+    private val minOverlapChars = when (language) {
+        "ja" -> MIN_OVERLAP_CHARS_JA
+        "zh" -> MIN_OVERLAP_CHARS_ZH
+        else -> MIN_OVERLAP_CHARS_EN
+    }
 
     @Volatile
     private var closed = false
@@ -316,7 +355,14 @@ class AsrEngine private constructor(
         // maxSpeechDuration 在 sherpa-onnx 1.12.33 真机上没挡住 66s 段；
         // 按墙钟强制 flush，让长句最多等 MAX_SEGMENT_MS 就定稿一次。
         val spilledMs = SystemClock.elapsedRealtime() - segmentStartMs
-        val maxSegmentMs = if (fastCut) FAST_MAX_SEGMENT_MS else MAX_SEGMENT_MS
+        // 定稿长度直接决定识别精度：paraformer 是整段非流式，段越短、上下文越少、同音字错得越多。
+        // 真机同内容对比 8s vs 12s：8s 段 39–45 字、句末常被切掉半个词（「四坚定给」「一始终代表最终」），
+        // 12s 段 57–62 字明显更准。转录场景以准确为先，不用 8s。
+        val maxSegmentMs = when {
+            fastCut -> FAST_MAX_SEGMENT_MS
+            language == "ja" -> MAX_SEGMENT_MS_JA
+            else -> MAX_SEGMENT_MS
+        }
         val longFlush = speechStarted && spilledMs >= maxSegmentMs
         // 快速模式：说满 2.5s 后，0.16s 的换气停顿就切句（只在无背景音乐的内容上有效）。
         val fastFlush = speechStarted && fastCut && !longFlush &&

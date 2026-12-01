@@ -96,14 +96,37 @@ extract_tar_members(ja_arc, ja_dir, [
 vad = get(GH + 'silero_vad.onnx', CACHE / 'silero_vad.onnx', 'silero-vad')
 shutil.copyfile(vad, ASSETS / 'asr' / 'silero_vad.onnx')
 
-# 英语 ASR（默认源语音）
-en_arc = get(GH + 'sherpa-onnx-whisper-tiny.en.tar.bz2',
-             CACHE / 'sherpa-onnx-whisper-tiny.en.tar.bz2', 'en-asr-archive')
-en_asr_dir = ASSETS / 'asr' / 'sherpa-onnx-whisper-tiny.en'
+# 英语 ASR：whisper-base.en int8。1.0.x 用的 tiny.en 长句易漏词，base.en 更稳。
+# 归档里同时带 float32 的 encoder.onnx(95MB) / decoder.onnx(196MB)，**不要**取。
+en_arc = get(GH + 'sherpa-onnx-whisper-base.en.tar.bz2',
+             CACHE / 'sherpa-onnx-whisper-base.en.tar.bz2', 'en-asr-archive')
+en_asr_dir = ASSETS / 'asr' / 'sherpa-onnx-whisper-base.en'
 extract_tar_members(en_arc, en_asr_dir, [
-    'tiny.en-encoder.int8.onnx',
-    'tiny.en-decoder.int8.onnx',
-    'tiny.en-tokens.txt',
+    'base.en-encoder.int8.onnx',
+    'base.en-decoder.int8.onnx',
+    'base.en-tokens.txt',
+])
+
+# 中文 ASR：paraformer-zh 标准版 int8（中英双语，单图 CTC）。
+# 只有一个 model.int8.onnx + tokens.txt，没有 encoder/decoder/joiner 拆分；
+# 解码走 OfflineParaformerModelConfig（见 AsrEngine.create 的 "zh" 分支）。
+# 归档里另带 float32 的 model.onnx（822MB），**不要**取，只取 int8 那份。
+zh_arc = get(GH + 'sherpa-onnx-paraformer-zh-2024-03-09.tar.bz2',
+             CACHE / 'sherpa-onnx-paraformer-zh-2024-03-09.tar.bz2', 'zh-asr-archive')
+zh_asr_dir = ASSETS / 'asr' / 'sherpa-onnx-paraformer-zh-2024-03-09'
+extract_tar_members(zh_arc, zh_asr_dir, [
+    'model.int8.onnx',
+    'tokens.txt',
+])
+
+# 中文标点：ct-transformer zh-en。paraformer 出的是无标点长串，定稿前补一遍。
+# 用 int8 版（72MB）。float32 版 281MB，官方两份都发了，标点位置肉眼看不出差别。
+punct_arc = get(GH + 'sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8.tar.bz2',
+                CACHE / 'sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8.tar.bz2',
+                'punct-archive')
+extract_tar_members(punct_arc, ASSETS / 'punct', [
+    'model.int8.onnx',
+    'tokens.json',
 ])
 
 

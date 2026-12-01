@@ -15,6 +15,7 @@
     <string name="status_recording_en">采集中 · 英语 → 中文</string>
     <string name="source_japanese">源语音：日语</string>
     <string name="source_english">源语音：英语</string>
+    <string name="source_chinese">源语音：中文</string>
     <string name="section_source">源语音</string>
     <string name="section_target">输出语言</string>
     <string name="section_display">字幕显示</string>
