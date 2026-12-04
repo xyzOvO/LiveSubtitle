@@ -16,8 +16,8 @@ android {
         targetSdk = 34
         // versionCode 必须随每次装机变化：MIUI 桌面按 versionCode 缓存图标，
         // 版本号不变时换了图标也不会刷新（换图标后仍显示旧图的直接原因）。
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 120
+        versionName = "1.2.0"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -39,6 +39,14 @@ android {
         jvmTarget = "17"
     }
 
+    // L1.5 语言分包：默认 all（全语种，<2G，离线 MT 全可用）。
+    // 单独出包用 -PlivesubLang=en / ja / zh，只打该语种 ASR + 对应 MT + 标点。
+    // 这是构建期切分，不影响运行时行为；离线档仍按 ApiConfig.enabled=false 零联网。
+    val buildLang = (project.findProperty("livesubLang") as String? ?: "all").lowercase()
+    if (buildLang !in setOf("all", "en", "ja", "zh")) {
+        throw GradleException("livesubLang must be one of: all, en, ja, zh (got: $buildLang)")
+    }
+
     sourceSets {
         getByName("main") {
             // 模型文件由 tools/prepare_models.py 放入 assets；运行时只从本地 assets 读取。
@@ -46,10 +54,50 @@ android {
         }
     }
 
-    // 大模型走 assets 不压缩：避免 compressDebugAssets 把上百 MB 文件读进 JVM 堆导致 OOM，
-    // 也让 sherpa-onnx 原生层经 AssetManager 读模型时更稳定。
+    // L1.5 分包：两种机制叠加，确保 aapt2 打包阶段真正剔除（SourceDirectorySet.exclude
+    // 在 AGP 8.5.2 下对 assets 目录不生效，实测 en 包仍带全部 1115MB 资产）。
+    val langExcludes = if (buildLang != "all") {
+        val asrDirs = mapOf(
+            "en" to listOf("sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01",
+                "sherpa-onnx-paraformer-zh-2024-03-09"),
+            "ja" to listOf("sherpa-onnx-whisper-base.en",
+                "sherpa-onnx-paraformer-zh-2024-03-09"),
+            "zh" to listOf("sherpa-onnx-whisper-base.en",
+                "sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01"),
+        )
+        asrDirs.getValue(buildLang).map { "asr/$it/**" } +
+            listOf("en", "ja").filter { it != buildLang }.map { "mt/$it/**" }
+    } else emptyList()
+    if (langExcludes.isNotEmpty()) {
+        val mainAssets = android.sourceSets.getByName("main").assets
+        langExcludes.forEach { mainAssets.exclude(it) }
+    }
+
     androidResources {
         noCompress("onnx", "tsv", "txt", "json", "md")
+    }
+
+    // 实测：SourceDirectorySet.exclude 与 ignoreAssetsPattern 在 AGP 8.5.2 下都未能从
+    // mergeAssets 产物/APK 中剔除目录（en 包仍为 1115MB）。兜底方案：mergeAssets 结束后
+    // 直接从合并产物里物理删除被裁模型目录，后续 compress/package 只读合并产物。
+    if (langExcludes.isNotEmpty()) {
+        tasks.matching { it.name == "mergeDebugAssets" || it.name == "mergeReleaseAssets" }
+            .configureEach {
+                doLast {
+                    val variant = if (name.contains("Debug")) "debug" else "release"
+                    val merged = layout.buildDirectory.dir("intermediates/assets/$variant/$name").get().asFile
+                    langExcludes.forEach { pattern ->
+                        val rel = pattern.removeSuffix("/**")
+                        val dir = File(merged, rel)
+                        if (dir.exists()) {
+                            val before = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                            if (dir.deleteRecursively()) {
+                                println("[livesubLang=$buildLang] removed assets/$rel (${before / 1048576} MB)")
+                            }
+                        }
+                    }
+                }
+            }
     }
 
     packaging {
@@ -76,4 +124,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    testImplementation("junit:junit:4.13.2")
 }
