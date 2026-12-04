@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 停止态主按钮：同一尺寸/圆角，换成警示色（深砖红），白字对比度约 5.4:1。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#B4554B" />
+    <corners android:radius="16dp" />
+    <padding android:left="20dp" android:top="12dp" android:right="20dp" android:bottom="12dp" />
+</shape>

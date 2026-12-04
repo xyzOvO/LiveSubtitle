@@ -7,8 +7,12 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -72,6 +76,12 @@ class OverlayController(private val context: Context) : ComponentCallbacks {
     private var cachedMode: DisplayMode? = null
     private var cachedRecent = ""
     private var lastComposed = ""
+    // 刷新节流（10Hz 上限）用到的状态：只保留最新一版，中间版本直接丢弃。
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var pendingComposed: String? = null
+    private var flushScheduled = false
+    private var lastApplyMs = 0L
+    private val flushRunnable = Runnable { flushPending() }
 
     private val params = WindowManager.LayoutParams(
         dp(widthDp),
@@ -410,7 +420,11 @@ class OverlayController(private val context: Context) : ComponentCallbacks {
     fun show(): Boolean {
         if (added) return true
         // 没有 SYSTEM_ALERT_WINDOW 时静默降级：主界面仍可看历史，不崩服务。
-        if (!Settings.canDrawOverlays(context)) return false
+        // 但要留一行日志，否则「点开始没悬浮窗」在真机上无从判断是权限还是 addView 失败。
+        if (!Settings.canDrawOverlays(context)) {
+            Log.w(TAG, "show: no SYSTEM_ALERT_WINDOW")
+            return false
+        }
         applyWindowSize()
         // 上次的位置可能落在已缩小的屏幕 / 旋转后的范围外，显示前先拉回可见区域。
         clampPosition()
@@ -420,7 +434,9 @@ class OverlayController(private val context: Context) : ComponentCallbacks {
             // 窗口加进来之后才注册：浮层没显示时不需要响应配置变化。
             try { context.registerComponentCallbacks(this) } catch (_: Throwable) {}
             true
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            // 曾经的 catch(_: Throwable) 把 BadTokenException 全吃掉了，真机上完全查不到原因。
+            Log.w(TAG, "show: addView failed ${e.javaClass.simpleName}: ${e.message}")
             false
         }
     }
@@ -449,6 +465,10 @@ class OverlayController(private val context: Context) : ComponentCallbacks {
 
     fun dismiss() {
         if (!added) return
+        // 先把排队中的刷新撤掉：窗口移除后再摸一次 View 会崩。
+        uiHandler.removeCallbacks(flushRunnable)
+        pendingComposed = null
+        flushScheduled = false
         try { context.unregisterComponentCallbacks(this) } catch (_: Throwable) {}
         try { wm.removeView(view) } catch (_: Throwable) {}
         added = false
@@ -481,11 +501,39 @@ class OverlayController(private val context: Context) : ComponentCallbacks {
         val composed = parts.joinToString("\n").ifBlank { context.getString(R.string.placeholder_subtitle) }
         val size = fontSp.toFloat()
         val fontChanged = text.textSize != size
-        if (fontChanged) text.textSize = size
         // 逐 token 刷新时大部分回调内容其实没变：相同文本不再 setText，
         // 否则 TextView 每次都重新测量、ScrollView 每次都重新布局。
         if (composed == lastComposed && !fontChanged) return
         lastComposed = composed
+        // 真机 2026-12-04：主线程出现 Skipped 46 frames / doFrame 391ms 迟到。
+        // 字幕一秒最多变几次，没必要每个事件都触发 measure+layout，压到 10Hz。
+        val now = SystemClock.uptimeMillis()
+        val due = MIN_UPDATE_INTERVAL_MS - (now - lastApplyMs)
+        if (due <= 0L) {
+            lastApplyMs = now
+            pendingComposed = null
+            applyComposed(composed, size, fontChanged)
+        } else {
+            pendingComposed = composed
+            if (!flushScheduled) {
+                flushScheduled = true
+                uiHandler.postDelayed(flushRunnable, due)
+            }
+        }
+    }
+
+    /** 节流窗口结束时把最后一版刷上去：只保留最新，中间版本直接丢。 */
+    private fun flushPending() {
+        flushScheduled = false
+        val composed = pendingComposed ?: return
+        pendingComposed = null
+        lastApplyMs = SystemClock.uptimeMillis()
+        val size = fontSp.toFloat()
+        applyComposed(composed, size, text.textSize != size)
+    }
+
+    private fun applyComposed(composed: String, size: Float, fontChanged: Boolean) {
+        if (fontChanged) text.textSize = size
         if (composed != text.text.toString()) text.text = composed
         if (!userViewingHistory) scrollToLatest()
     }
@@ -501,6 +549,7 @@ class OverlayController(private val context: Context) : ComponentCallbacks {
     }
 
     companion object {
+        private const val TAG = "LiveSubOverlay"
         private const val PREF_NAME = "overlay_settings"
         private const val KEY_FONT_SP = "font_sp"
         private const val KEY_LOCKED = "locked"
@@ -521,6 +570,9 @@ class OverlayController(private val context: Context) : ComponentCallbacks {
         private const val MIN_WIDTH_DP = 200
         private const val MIN_HEIGHT_DP = 120
         private const val OVERLAY_HISTORY_LINES = 60
+        // 浮层刷新上限 10Hz：字幕一秒最多变几次，没必要每个 token 都触发一次
+        // measure + 独立窗口 relayout（真机 2026-12-04 出现 Skipped 46 frames）。
+        private const val MIN_UPDATE_INTERVAL_MS = 100L
         // 背景不透明度：标准 / 半透 / 淡 / 纯文字（0 = 只显示字幕文字）。
         private val BG_ALPHA_STEPS = intArrayOf(255, 150, 70, 0)
     }

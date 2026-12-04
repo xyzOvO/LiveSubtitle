@@ -77,7 +77,11 @@
             android:text="@string/placeholder_subtitle"
             android:textColor="#FFFFFFFF"
             android:textSize="16sp"
-            android:lineSpacingExtra="3dp" />
+            android:lineSpacingExtra="3dp"
+            android:shadowColor="#CC000000"
+            android:shadowRadius="2"
+            android:shadowDx="0"
+            android:shadowDy="1" />
     </ScrollView>
 
     <TextView

@@ -3,23 +3,17 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      故意不声明 android.permission.INTERNET：
-      本 App 的口径是「运行时零联网」，音频与字幕都不出手机。
-      没有 INTERNET 权限时，即便依赖里混入了网络 SDK，系统也会拒绝其联网。
+      v1.2：云翻译档需要联网；离线档由 ApiConfig.enabled=false 在应用层零 socket，
+      但 INTERNET 是安装时授予的 normal 权限，无法按设置项撤销。
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Android 14 (API 34) 起，mediaProjection 类型的 FGS 必须显式声明此权限。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!--
-      onnxruntime-android:1.29.0 的 AAR manifest 会合并进 INTERNET / ACCESS_NETWORK_STATE；
-      本工程只在设备端读 assets 模型。这里用 tools:node="remove" 从最终合并清单移除，
-      保证 APK 运行时没有联网权限。
-    -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
         android:allowBackup="false"

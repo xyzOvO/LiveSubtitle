@@ -1,327 +1,188 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  涓?tab 缁撴瀯锛氬浐瀹氬ご閮紙鐘舵€侊級+ 鍙垏鎹㈠唴瀹瑰尯 + 鍥哄畾涓绘寜閽?+ 搴曢儴 tab 鏍忋€?  涓轰粈涔堜笉鐢?TabLayout锛氬伐绋嬫病鏈?material 渚濊禆锛涗笁涓鍣ㄥ垏 visibility 灏卞锛?  鑰屼笖鍚?tab 鐨勬帶浠跺疄渚嬪缁堝瓨鍦紝Activity 閲岀殑 findViewById 涓€涓兘涓嶇敤鏀广€?-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/mist"
     android:orientation="vertical">
 
-    <ScrollView
+    <!-- 鍥哄畾澶撮儴锛氬垏 tab銆佹粴鍒楄〃鏃堕兘鍦紝涓嶇敤鍥炲埌椤堕儴纭鏈嶅姟鏄惁鍦ㄨ窇 -->
+    <TextView
+        android:id="@+id/status"
+        style="@style/StatusPill"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_chip"
+        android:text="@string/status_idle"
+        android:textColor="@color/ink_teal"
+        android:textSize="13sp" />
+
+    <!-- 鍐呭鍖猴細涓変釜 tab 鍏辩敤杩欏潡绌洪棿锛屽悓涓€鏃跺埢鍙湁涓€涓?VISIBLE -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="@color/mist"
-        android:fillViewport="true">
+        android:layout_weight="1">
 
+        <!-- ============ tab锛氳瑷€ ============ -->
         <LinearLayout
+            android:id="@+id/tab_content_lang"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:orientation="vertical"
-            android:maxWidth="480dp"
-            android:layout_gravity="center_horizontal"
-            android:padding="16dp">
+            android:visibility="gone">
 
-            <TextView
-                android:id="@+id/status"
-                style="@style/StatusPill"
+            <ScrollView
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_chip"
-                android:text="@string/status_idle"
-                android:textSize="13sp"
-                android:textColor="@color/ink_teal" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
-                android:text="@string/section_source"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                android:textColor="@color/ink_teal" />
-
-            <RadioGroup
-                android:id="@+id/lang_group"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card"
-                android:orientation="horizontal"
-                android:padding="8dp">
-
-                <!-- 默认英语排第一，顺序为「英语 → 日语」，与默认选中项一致。 -->
-                <RadioButton
-                    android:id="@+id/lang_en"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="44dp"
-                    android:checked="true"
-                    android:text="@string/source_english"
-                    android:textColor="@color/ink_teal" />
-
-                <RadioButton
-                    android:id="@+id/lang_ja"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="44dp"
-                    android:text="@string/source_japanese"
-                    android:textColor="@color/ink_teal" />
-
-                <!-- 中文：原文即译文，不出译文行（源码 zh→zh 走 identity，不加载 MT）。 -->
-                <RadioButton
-                    android:id="@+id/lang_zh"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="44dp"
-                    android:text="@string/source_chinese"
-                    android:textColor="@color/ink_teal" />
-            </RadioGroup>
-
-            <!-- v3 起输出语言固定中文（英日互译模型已裁掉），不再给目标语言选项。 -->
-            <CheckBox
-                android:id="@+id/chk_bilingual"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:minHeight="44dp"
-                android:background="@drawable/bg_input"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="@string/bilingual"
-                android:textColor="@color/ink_teal" />
-
-            <CheckBox
-                android:id="@+id/chk_fast_cut"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minHeight="44dp"
-                android:background="@drawable/bg_input"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="@string/fast_cut"
-                android:textColor="@color/ink_teal" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btn_start"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="44dp"
-                    android:background="@drawable/bg_primary_button"
-                    android:text="@string/start"
-                    android:textColor="@color/card"
-                    android:textSize="17sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btn_stop"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="44dp"
-                    android:layout_marginStart="12dp"
-                    android:background="@drawable/bg_card"
-                    android:text="@string/stop"
-                    android:textColor="@color/deep_teal" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center"
-                android:text="@string/start_hint"
-                android:textSize="12sp"
-                android:textColor="@color/muted" />
-
-            <Button
-                android:id="@+id/btn_overlay"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:minHeight="44dp"
-                android:background="@drawable/bg_chip"
-                android:text="@string/grant_overlay"
-                android:textColor="@color/ink_teal" />
-
-            <Button
-                android:id="@+id/btn_retry"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:minHeight="44dp"
-                android:background="@drawable/bg_chip"
-                android:text="@string/retry_translation"
-                android:textColor="@color/ink_teal" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:text="@string/section_text_translate"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:textColor="@color/ink_teal" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/text_translate_desc"
-                android:textSize="12sp"
-                android:textColor="@color/muted" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:padding="12dp">
-
-                <EditText
-                    android:id="@+id/et_text_input"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minLines="2"
-                    android:maxLines="5"
-                    android:maxLength="500"
-                    android:gravity="top|start"
-                    android:padding="10dp"
-                    android:background="@drawable/bg_input"
-                    android:hint="@string/text_input_hint"
-                    android:textSize="15sp"
-                    android:textColor="@color/ink_teal"
-                    android:textColorHint="@color/muted"
-                    android:inputType="textMultiLine|textNoSuggestions" />
+                android:layout_height="match_parent"
+                android:fillViewport="true">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="horizontal">
+                    android:layout_gravity="center_horizontal"
+                    android:maxWidth="480dp"
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-                    <Button
-                        android:id="@+id/btn_text_translate"
-                        android:layout_width="0dp"
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="44dp"
-                        android:background="@drawable/bg_primary_button"
-                        android:text="@string/text_translate"
-                        android:textColor="@color/card" />
+                        android:layout_marginTop="8dp"
+                        android:text="@string/section_source"
+                        android:textColor="@color/ink_teal"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
 
-                    <Button
-                        android:id="@+id/btn_text_clear"
-                        android:layout_width="0dp"
+                    <!--
+                      涓夊紶绛夐珮鍗＄墖锛歊adioButton 鑷繁鎾戞弧鍗＄墖锛屾墍浠ユ暣鍧楀尯鍩熼兘鏄偣鍑诲尯锛?                      涓嶅繀鍐嶅涓€灞傚彲鐐瑰鍣紱buttonTint 鍙湪閫変腑鏃剁潃鑹诧紝瑙嗚涓婂尯鍒嗗綋鍓嶈绉嶃€?                    -->
+                    <RadioGroup
+                        android:id="@+id/lang_group"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="44dp"
-                        android:layout_marginStart="8dp"
-                        android:background="@drawable/bg_chip"
-                        android:text="@string/text_clear"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="horizontal"
+                        android:padding="6dp">
+
+                        <!-- 榛樿鑻辫鎺掔涓€锛岄『搴忎负銆岃嫳璇?鈫?鏃ヨ銆嶏紝涓庨粯璁ら€変腑椤逛竴鑷淬€?-->
+                        <RadioButton
+                            android:id="@+id/lang_en"
+                            android:layout_width="0dp"
+                            android:layout_height="64dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_input"
+                            android:buttonTint="@color/deep_teal"
+                            android:checked="true"
+                            android:gravity="center"
+                            android:text="@string/lang_english"
+                            android:textColor="@color/ink_teal"
+                            android:textSize="15sp" />
+
+                        <RadioButton
+                            android:id="@+id/lang_ja"
+                            android:layout_width="0dp"
+                            android:layout_height="64dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_input"
+                            android:buttonTint="@color/deep_teal"
+                            android:gravity="center"
+                            android:text="@string/lang_japanese"
+                            android:textColor="@color/ink_teal"
+                            android:textSize="15sp" />
+
+                        <!-- 涓枃锛氬師鏂囧嵆璇戞枃锛屼笉鍑鸿瘧鏂囪锛堟簮鐮?zh鈫抸h 璧?identity锛屼笉鍔犺浇 MT锛夈€?-->
+                        <RadioButton
+                            android:id="@+id/lang_zh"
+                            android:layout_width="0dp"
+                            android:layout_height="64dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_input"
+                            android:buttonTint="@color/deep_teal"
+                            android:gravity="center"
+                            android:text="@string/lang_chinese"
+                            android:textColor="@color/ink_teal"
+                            android:textSize="15sp" />
+                    </RadioGroup>
+
+                    <!-- v3 璧疯緭鍑鸿瑷€鍥哄畾涓枃锛堣嫳鏃ヤ簰璇戞ā鍨嬪凡瑁佹帀锛夛紝涓嶅啀缁欑洰鏍囪瑷€閫夐」銆?-->
+                    <CheckBox
+                        android:id="@+id/chk_bilingual"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/bg_input"
+                        android:minHeight="52dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/bilingual"
                         android:textColor="@color/ink_teal" />
+
+                    <CheckBox
+                        android:id="@+id/chk_fast_cut"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_input"
+                        android:minHeight="52dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/fast_cut"
+                        android:textColor="@color/ink_teal" />
+
+                    <!-- ASMR/杞诲０锛氬皬闊抽噺杩戣窛绂荤殑鍦烘櫙锛岃瘑鍒槇鍊煎湪 AsrEngine 鍐呴儴鎸夎繖涓紑鍏冲垏妗?-->
+                    <Switch
+                        android:id="@+id/switch_light_mode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_input"
+                        android:minHeight="52dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/light_mode"
+                        android:textColor="@color/ink_teal"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:text="@string/start_hint"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
                 </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
 
-                <TextView
-                    android:id="@+id/tv_text_result"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:minHeight="48dp"
-                    android:padding="8dp"
-                    android:background="@drawable/bg_input"
-                    android:text="@string/text_result_placeholder"
-                    android:textSize="15sp"
-                    android:lineSpacingExtra="4dp"
-                    android:textColor="@color/ink_teal"
-                    android:textIsSelectable="true" />
+        <!-- ============ tab锛氱炕璇戯紙榛樿锛?============ -->
+        <LinearLayout
+            android:id="@+id/tab_content_translate"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:visibility="visible">
 
-                <Button
-                    android:id="@+id/btn_text_copy"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:minHeight="44dp"
-                    android:enabled="false"
-                    android:background="@drawable/bg_chip"
-                    android:text="@string/text_copy"
-                    android:textColor="@color/ink_teal" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
-                android:text="@string/section_glossary"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:textColor="@color/ink_teal" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/glossary_desc"
-                android:textSize="12sp"
-                android:lineSpacingExtra="2dp"
-                android:textColor="@color/muted" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:padding="12dp">
-
-                <EditText
-                    android:id="@+id/et_glossary"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minLines="3"
-                    android:maxLines="8"
-                    android:gravity="top|start"
-                    android:padding="10dp"
-                    android:background="@drawable/bg_input"
-                    android:hint="@string/glossary_hint"
-                    android:textSize="14sp"
-                    android:textColor="@color/ink_teal"
-                    android:textColorHint="@color/muted"
-                    android:inputType="textMultiLine|textNoSuggestions" />
-
-                <TextView
-                    android:id="@+id/tv_glossary_status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:textSize="12sp"
-                    android:textColor="@color/muted" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
-                android:text="@string/section_display"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:textColor="@color/ink_teal" />
-
+            <!-- 瀛楀箷鍒楄〃锛氬敮涓€鍙几缂╃殑涓€鍧楋紝鍘嗗彶瓒婂瀹冭秺闀匡紝涓嬮潰鐨勬搷浣滄寜閽缁堣创搴曞彲瑙?-->
             <ScrollView
                 android:id="@+id/history_scroll"
                 android:layout_width="match_parent"
-                android:layout_height="260dp"
-                android:layout_marginTop="12dp"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_card"
                 android:fillViewport="true">
 
@@ -330,17 +191,83 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="8dp"
-                    android:text="@string/history_empty"
-                    android:textSize="15sp"
                     android:lineSpacingExtra="5dp"
+                    android:text="@string/history_empty"
                     android:textColor="@color/ink_teal"
-                    android:textIsSelectable="true" />
+                    android:textIsSelectable="true"
+                    android:textSize="15sp" />
             </ScrollView>
+
+            <Switch
+                android:id="@+id/switch_save_subtitles"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="44dp"
+                android:text="@string/save_subtitles"
+                android:textColor="@color/ink_teal"
+                android:textSize="14sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_overlay"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:textSize="13sp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_chip"
+                    android:minHeight="44dp"
+                    android:text="@string/grant_overlay"
+                    android:textColor="@color/ink_teal" />
+
+                <Button
+                    android:id="@+id/btn_retry"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:textSize="13sp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_chip"
+                    android:minHeight="44dp"
+                    android:text="@string/retry_translation"
+                    android:textColor="@color/ink_teal" />
+
+                <!-- 运行中也能清：只清屏幕上的历史，不影响正在跑的字幕会话。 -->
+                <Button
+                    android:id="@+id/btn_clear_history"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:textSize="13sp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_chip"
+                    android:minHeight="44dp"
+                    android:text="@string/clear_history"
+                    android:textColor="@color/ink_teal" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="12dp"
                 android:orientation="horizontal">
 
                 <Button
@@ -348,8 +275,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:minHeight="44dp"
                     android:background="@drawable/bg_chip"
+                    android:minHeight="44dp"
                     android:text="@string/copy"
                     android:textColor="@color/ink_teal" />
 
@@ -357,35 +284,407 @@
                     android:id="@+id/btn_export"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:minHeight="44dp"
-                    android:layout_marginStart="12dp"
                     android:background="@drawable/bg_chip"
+                    android:minHeight="44dp"
                     android:text="@string/export_srt"
                     android:textColor="@color/ink_teal" />
             </LinearLayout>
-
         </LinearLayout>
-    </ScrollView>
 
-    <!-- 底部常驻：使用者自己去看有没有新版（点击交给系统浏览器，本应用无 INTERNET 权限） -->
+        <!-- ============ tab锛氳缃?============ -->
+        <LinearLayout
+            android:id="@+id/tab_content_settings"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:maxWidth="480dp"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <!-- v1.2 浜戠炕璇戦厤缃細榛樿鍏抽棴锛岃涓轰笌鏃х増銆岃繍琛屾椂闆惰仈缃戙€嶅畬鍏ㄤ竴鑷淬€?-->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/section_api"
+                        android:textColor="@color/ink_teal"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_card"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="12dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/section_api"
+                                android:textColor="@color/ink_teal"
+                                android:textSize="15sp" />
+
+                            <TextView
+                                android:id="@+id/tv_api_summary"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/api_summary_off"
+                                android:textColor="@color/muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btn_api_open"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_chip"
+                            android:minHeight="40dp"
+                            android:minWidth="72dp"
+                            android:text="@string/api_open"
+                            android:textColor="@color/ink_teal" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="28dp"
+                        android:text="@string/section_glossary"
+                        android:textColor="@color/ink_teal"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/glossary_desc"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <EditText
+                            android:id="@+id/et_glossary"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_input"
+                            android:gravity="top|start"
+                            android:hint="@string/glossary_hint"
+                            android:inputType="textMultiLine|textNoSuggestions"
+                            android:maxLines="8"
+                            android:minLines="3"
+                            android:padding="10dp"
+                            android:textColor="@color/ink_teal"
+                            android:textColorHint="@color/muted"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tv_glossary_status"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:textColor="@color/muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="28dp"
+                        android:text="@string/section_text_translate"
+                        android:textColor="@color/ink_teal"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/text_translate_desc"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <EditText
+                            android:id="@+id/et_text_input"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_input"
+                            android:gravity="top|start"
+                            android:hint="@string/text_input_hint"
+                            android:inputType="textMultiLine|textNoSuggestions"
+                            android:maxLength="500"
+                            android:maxLines="5"
+                            android:minLines="2"
+                            android:padding="10dp"
+                            android:textColor="@color/ink_teal"
+                            android:textColorHint="@color/muted"
+                            android:textSize="15sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btn_text_translate"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_primary_button"
+                                android:minHeight="44dp"
+                                android:text="@string/text_translate"
+                                android:textColor="@color/card" />
+
+                            <Button
+                                android:id="@+id/btn_text_clear"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_chip"
+                                android:minHeight="44dp"
+                                android:text="@string/text_clear"
+                                android:textColor="@color/ink_teal" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tv_text_source"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:textColor="@color/ink_teal"
+                            android:textSize="12sp"
+                            android:visibility="gone"
+                            tools:text="浜戠炕璇?路 qwen-flash-2025-07-28" />
+
+                        <TextView
+                            android:id="@+id/tv_text_result"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_input"
+                            android:lineSpacingExtra="4dp"
+                            android:minHeight="48dp"
+                            android:padding="8dp"
+                            android:text="@string/text_result_placeholder"
+                            android:textColor="@color/ink_teal"
+                            android:textIsSelectable="true"
+                            android:textSize="15sp" />
+
+                        <Button
+                            android:id="@+id/btn_text_copy"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_chip"
+                            android:enabled="false"
+                            android:minHeight="44dp"
+                            android:text="@string/text_copy"
+                            android:textColor="@color/ink_teal" />
+                    </LinearLayout>
+
+                    <!-- 鍏充簬锛氱増鏈彿鍦ㄨ繍琛屾椂浠?PackageManager 璇伙紝鏈伐绋嬫病寮€ buildConfig -->
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="28dp"
+                        android:background="@color/hairline" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/section_about"
+                        android:textColor="@color/ink_teal"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingExtra="4dp"
+                        android:text="@string/about_text"
+                        android:textColor="@color/muted"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tv_version"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <!-- 椤圭洰鍦板潃锛氫氦缁欑郴缁熸祻瑙堝櫒鎵撳紑锛屾湰搴旂敤鑷韩涓嶉渶瑕?INTERNET 鏉冮檺 -->
+                    <TextView
+                        android:id="@+id/repo_link"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="10dp"
+                        android:text="@string/repo_link"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 涓绘寜閽浐瀹氬湪杩欎竴灞傦細浠讳綍 tab 涓嬮兘鑳戒竴鐪肩湅鍒板苟鐩存帴寮€濮?鍋滄 -->
+    <Button
+        android:id="@+id/btn_start"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_primary_button"
+        android:text="@string/action_start"
+        android:textColor="@color/card"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
+        android:layout_marginTop="8dp"
         android:background="@color/hairline" />
 
-    <TextView
-        android:id="@+id/repo_link"
+    <!-- 搴曢儴 tab锛氫笁涓?TextView + 鎸囩ず鏉★紝閫変腑鎬佸彧鏀规枃瀛楄壊涓庢寚绀烘潯鍙鎬?-->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:paddingTop="8dp"
-        android:paddingBottom="10dp"
-        android:text="@string/repo_link"
-        android:textColor="@color/muted"
-        android:textSize="12sp" />
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:baselineAligned="false">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tab_lang"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:minHeight="44dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="6dp"
+                android:text="@string/tab_lang"
+                android:textColor="@color/muted"
+                android:textSize="14sp" />
+
+            <View
+                android:id="@+id/tab_indicator_lang"
+                android:layout_width="28dp"
+                android:layout_height="3dp"
+                android:layout_gravity="center_horizontal"
+                android:background="@color/deep_teal"
+                android:visibility="invisible" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tab_translate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:minHeight="44dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="6dp"
+                android:text="@string/tab_translate"
+                android:textColor="@color/deep_teal"
+                android:textSize="14sp" />
+
+            <View
+                android:id="@+id/tab_indicator_translate"
+                android:layout_width="28dp"
+                android:layout_height="3dp"
+                android:layout_gravity="center_horizontal"
+                android:background="@color/deep_teal"
+                android:visibility="visible" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tab_settings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:minHeight="44dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="6dp"
+                android:text="@string/tab_settings"
+                android:textColor="@color/muted"
+                android:textSize="14sp" />
+
+            <View
+                android:id="@+id/tab_indicator_settings"
+                android:layout_width="28dp"
+                android:layout_height="3dp"
+                android:layout_gravity="center_horizontal"
+                android:background="@color/deep_teal"
+                android:visibility="invisible" />
+        </LinearLayout>
+    </LinearLayout>
 
 </LinearLayout>

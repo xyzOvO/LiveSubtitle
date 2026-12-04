@@ -37,6 +37,8 @@ object SubtitleState {
 
     const val MAX_HISTORY = 200
     const val MAX_DRAFT_CHARS = 512
+    /** 流式译文前缀的最小推送间隔：约 16Hz，够跟手，又不至于每个 token 重排一次历史区。 */
+    const val PARTIAL_MIN_INTERVAL_MS = 60L
 
     private val _lines = MutableStateFlow<List<SubtitleLine>>(emptyList())
     val lines: StateFlow<List<SubtitleLine>> = _lines.asStateFlow()
@@ -67,6 +69,8 @@ object SubtitleState {
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
     private val version = AtomicLong(0L)
+    /** 上次推送流式前缀的时刻（System.nanoTime 的毫秒值）。 */
+    private var lastPartialAtMs = 0L
 
     val draftVersion: Long get() = version.get()
 
@@ -97,8 +101,16 @@ object SubtitleState {
         }
     }
 
-    /** 增量译文前缀同样要有界，且只追加显示、不改写已定稿行。 */
+    /**
+     * 增量译文前缀同样要有界，且只追加显示、不改写已定稿行。
+     *
+     * 节流：云翻译的流式前缀每几十毫秒来一次，每次都推 StateFlow 会让主线程每个 token
+     * 都重排一遍历史区。空串必须放行——清草稿（定稿/停止/清屏）就靠它，不能等节流。
+     */
     fun setPartialTranslation(text: String) {
+        val now = System.nanoTime() / 1_000_000L
+        if (text.isNotEmpty() && now - lastPartialAtMs < PARTIAL_MIN_INTERVAL_MS) return
+        lastPartialAtMs = now
         _partialTranslation.value = if (text.length > MAX_DRAFT_CHARS) {
             text.takeLast(MAX_DRAFT_CHARS)
         } else {
