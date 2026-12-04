@@ -1,0 +1,107 @@
+{
+  "meta": {
+    "purpose": "云翻译模型脏输出 → sanitize 后应得到的文本；null 表示应当判失败并保留原文",
+    "source": "2026-12-04 实测日志 + 常见 OpenAI 兼容网关行为",
+    "consumer": "tools/verify_translation_rules.py"
+  },
+  "cases": [
+    {
+      "id": "prefix-zhiyi",
+      "raw": "译文：你好",
+      "expect": "你好",
+      "why": "模型爱加前缀"
+    },
+    {
+      "id": "prefix-fanyi",
+      "raw": "翻译：你好",
+      "expect": "你好",
+      "why": "同上，另一种前缀"
+    },
+    {
+      "id": "quote-wrap",
+      "raw": "\"你好。\"",
+      "expect": "你好。",
+      "why": "整体加引号包裹"
+    },
+    {
+      "id": "quote-corner",
+      "raw": "「你好」",
+      "expect": "你好",
+      "why": "中文引号包裹"
+    },
+    {
+      "id": "markdown-bold",
+      "raw": "**你好**",
+      "expect": "你好",
+      "why": "Markdown 加粗"
+    },
+    {
+      "id": "markdown-code",
+      "raw": "`你好`",
+      "expect": "你好",
+      "why": "行内代码"
+    },
+    {
+      "id": "markdown-head",
+      "raw": "## 你好",
+      "expect": "你好",
+      "why": "标题符号"
+    },
+    {
+      "id": "dup-punct",
+      "raw": "你好。。。",
+      "expect": "你好。",
+      "why": "重复标点"
+    },
+    {
+      "id": "dup-comma",
+      "raw": "你好，，再见",
+      "expect": "你好，再见",
+      "why": "重复逗号"
+    },
+    {
+      "id": "edge-null",
+      "raw": "null你好",
+      "expect": "你好",
+      "why": "SSE content=null 拼进累积串"
+    },
+    {
+      "id": "both-null",
+      "raw": "null你好null",
+      "expect": "你好",
+      "why": "首尾都拼了 null"
+    },
+    {
+      "id": "only-null",
+      "raw": "null",
+      "expect": null,
+      "why": "整串就是 null，判失败"
+    },
+    {
+      "id": "think-block",
+      "raw": "<think>用户在说你好</think>你好",
+      "expect": "你好",
+      "why": "推理块混进正文"
+    },
+    {
+      "id": "reasoning-line",
+      "raw": "思考过程：\n这句在打招呼\n你好",
+      "expect": "你好",
+      "why": "reasoning 行 + 正文",
+      "source": "hello"
+    },
+    {
+      "id": "hallucination-long",
+      "raw": "你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好你好",
+      "expect": null,
+      "why": "远超源长，长度先验丢弃",
+      "source": "hi"
+    },
+    {
+      "id": "punct-only",
+      "raw": "。。。",
+      "expect": null,
+      "why": "只剩标点"
+    }
+  ]
+}

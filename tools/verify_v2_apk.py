@@ -19,30 +19,48 @@ COPY_TARGETS = [pathlib.Path(p) for p in os.environ.get('LIVESUB_COPY_TO', '').s
 SDK = pathlib.Path(os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or 'D:/androiddev/sdk')
 AAPT2 = SDK / 'build-tools/34.0.0/aapt2.exe'
 APKSIGNER = SDK / 'build-tools/34.0.0/apksigner.bat'
+# L1.5 分包：默认 all 校验全语种；单语包用 LIVESUB_LANG=en|ja|zh 指定。
+# 与 app/build.gradle.kts 的 -PlivesubLang 对应。
+LANG = os.environ.get('LIVESUB_LANG', 'all').lower()
+if LANG not in ('all', 'en', 'ja', 'zh'):
+    raise SystemExit('LIVESUB_LANG must be one of: all, en, ja, zh (got: ' + LANG + ')')
 EXPECTED = [
     'assets/asr/silero_vad.onnx',
-    'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/encoder-epoch-99-avg-1.int8.onnx',
-    'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/decoder-epoch-99-avg-1.onnx',
-    'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/joiner-epoch-99-avg-1.int8.onnx',
-    'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/tokens.txt',
-    'assets/asr/sherpa-onnx-whisper-base.en/base.en-encoder.int8.onnx',
-    'assets/asr/sherpa-onnx-whisper-base.en/base.en-decoder.int8.onnx',
-    'assets/asr/sherpa-onnx-whisper-base.en/base.en-tokens.txt',
-    'assets/asr/sherpa-onnx-paraformer-zh-2024-03-09/model.int8.onnx',
-    'assets/asr/sherpa-onnx-paraformer-zh-2024-03-09/tokens.txt',
     'assets/punct/model.int8.onnx',
     'assets/punct/tokens.json',
 ]
+ASR_BY_LANG = {
+    'en': [
+        'assets/asr/sherpa-onnx-whisper-base.en/base.en-encoder.int8.onnx',
+        'assets/asr/sherpa-onnx-whisper-base.en/base.en-decoder.int8.onnx',
+        'assets/asr/sherpa-onnx-whisper-base.en/base.en-tokens.txt',
+    ],
+    'ja': [
+        'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/encoder-epoch-99-avg-1.int8.onnx',
+        'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/decoder-epoch-99-avg-1.onnx',
+        'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/joiner-epoch-99-avg-1.int8.onnx',
+        'assets/asr/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/tokens.txt',
+    ],
+    'zh': [
+        'assets/asr/sherpa-onnx-paraformer-zh-2024-03-09/model.int8.onnx',
+        'assets/asr/sherpa-onnx-paraformer-zh-2024-03-09/tokens.txt',
+    ],
+}
 MT_BASE = [
     'encoder_model.onnx', 'decoder_model.onnx',
     'source_vocab.tsv', 'target_vocab.tsv',
     'config.tsv', 'spm.tsv',
 ]
-for route in ('en', 'ja'):
+active_langs = ('en', 'ja', 'zh') if LANG == 'all' else (LANG,)
+for lang in active_langs:
+    EXPECTED += ASR_BY_LANG[lang]
+# MT：en/ja 各按所选语种保留（zh→zh 无需 MT，分包时全裁）。
+mt_routes = ('en', 'ja') if LANG == 'all' else tuple(r for r in ('en', 'ja') if r == LANG)
+for route in mt_routes:
     EXPECTED += [f'assets/mt/{route}/{name}' for name in MT_BASE]
-EXPECTED.append('assets/mt/en/decoder_with_past_model_quantized.onnx')
-EXPECTED.append('assets/mt/ja/decoder_with_past_model_quantized.onnx')
-EXPECTED.append('assets/mt/en/prefix.txt')
+    EXPECTED.append(f'assets/mt/{route}/decoder_with_past_model_quantized.onnx')
+if 'en' in mt_routes:
+    EXPECTED.append('assets/mt/en/prefix.txt')
 
 issues = []
 def fail(msg):
@@ -78,6 +96,18 @@ with zipfile.ZipFile(APK) as z:
         fail('missing assets: ' + ', '.join(missing))
     else:
         print('ASSET_COUNT_OK', len(EXPECTED))
+    # 单语包必须真正剔除其它语种资产，否则分包无意义。
+    if LANG != 'all':
+        unwanted = []
+        for other, asr_files in ASR_BY_LANG.items():
+            if other != LANG:
+                unwanted += [a for a in asr_files if a in names]
+        mt_other = [r for r in ('en', 'ja') if r != LANG]
+        unwanted += [n for n in names if any(n.startswith('assets/mt/' + r + '/') for r in mt_other)]
+        if unwanted:
+            fail('unexpected assets for LANG=' + LANG + ': ' + ', '.join(sorted(set(unwanted))))
+        else:
+            print('ASSET_LANG_EXCLUSIVE_OK', LANG)
     libort = [n for n in names if n.endswith('/libonnxruntime.so')]
     print('LIBONNXRUNTIME_SO', len(libort), libort)
     if len(libort) != 1:
@@ -87,10 +117,9 @@ badging = run([AAPT2, 'dump', 'badging', APK], 'aapt2')
 for needle in ["package: name='com.wo.livesub'", "sdkVersion:'29'", "targetSdkVersion:'34'"]:
     if needle not in badging:
         fail('badging missing ' + needle)
-if re.search(r"uses-permission: name='android\.permission\.INTERNET'", badging):
-    fail('INTERNET permission found in APK')
-if re.search(r"uses-permission: name='android\.permission\.ACCESS_NETWORK_STATE'", badging):
-    fail('ACCESS_NETWORK_STATE permission found in APK')
+# v1.2：云翻译档需要 INTERNET（安装时授予）；离线行为由 ApiConfig.enabled=false 在应用层保证。
+if "uses-permission: name='android.permission.INTERNET'" not in badging:
+    fail('INTERNET permission missing (required by cloud translation)')
 print('BADGING_OK')
 
 sign = run([APKSIGNER, 'verify', '--verbose', '--print-certs', APK], 'apksigner')

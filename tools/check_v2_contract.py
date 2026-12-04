@@ -169,16 +169,24 @@ require_text(RES / "values/styles.xml", ["Theme.LiveSubtitle", "colorPrimary"], 
 for drawable in ("bg_card.xml", "bg_primary_button.xml", "bg_chip.xml", "bg_input.xml"):
     require((RES / "drawable" / drawable).is_file(), f"Drawable: missing {drawable}")
 
-# 5. 运行时零联网与构建纪律不变。
+# 5. v1.2 云档纪律：INTERNET 真实声明 + 默认关闭的云开关 + 语言分包参数。
 manifest = read(ROOT / "app/src/main/AndroidManifest.xml")
 require("xmlns:tools=\"http://schemas.android.com/tools\"" in manifest, "Manifest: tools namespace missing")
-require(manifest.count("tools:node=\"remove\"") >= 2, "Manifest: ORT injected network permissions not removed")
 real_permission_lines = [line for line in manifest.splitlines()
                         if "<uses-permission" in line and "tools:node=\"remove\"" not in line]
 real_permissions = re.findall(r"<uses-permission\s+android:name=\"([^\"]+)\"", "\n".join(real_permission_lines))
-require("android.permission.INTERNET" not in real_permissions,
-        "Manifest: INTERNET must not be a real granted permission")
+require("android.permission.INTERNET" in real_permissions,
+        "Manifest: INTERNET must be declared for cloud translation")
+require("android.permission.INTERNET" not in re.findall(
+    r'<uses-permission\s+android:name="([^"]+)"\s+tools:node="remove"', manifest),
+    "Manifest: INTERNET must not be simultaneously removed")
+api_cfg = read(ROOT / "app/src/main/java/com/wo/livesub/core/ApiConfig.kt")
+require("p.getBoolean(KEY_ENABLED, false)" in api_cfg, "ApiConfig: cloud translation must default OFF")
 build = read(ROOT / "app/build.gradle.kts")
+require("livesubLang" in build, "Gradle: L1.5 language split property missing")
+require("mainAssets.exclude(" in build, "Gradle: L1.5 language assets exclude missing")
+require("mergeDebugAssets" in build and "deleteRecursively" in build,
+        "Gradle: L1.5 merged-assets pruning hook missing")
 require("pickFirsts += \"**/libonnxruntime.so\"" in build, "Gradle: libonnxruntime pickFirst missing")
 require("noCompress(" in build, "Gradle: noCompress missing")
 

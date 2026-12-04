@@ -224,12 +224,23 @@ EN_SIL = const_float(asr, "MIN_SILENCE_DURATION_EN")
 ZH_SIL = const_float(asr, "MIN_SILENCE_DURATION_ZH")
 print("vad minSilence: ja=%.2fs en=%.2fs zh=%.2fs" % (JA_SIL, EN_SIL, ZH_SIL))
 check(JA_SIL > 0.4 and EN_SIL > 0.4 and ZH_SIL > 0.4, "all thresholds above legacy 0.4s")
-# 日语门槛不再高于英语：0.75 那条来自「0.4s 出碎片」的旧结论，而那个结论量的是
-# QUIET_RMS 的 160ms 能量判定，不是 VAD 的 min_silence。真机后果是自然停顿永远等不到，
-# 67% 的段靠 12s 硬上限切。现在 0.45 仍高于官方示例(0.25)与 rea-video(0.3)。
-check(JA_SIL >= 0.4, "ja silence threshold stays above 0.4s")
-check(JA_SIL < 0.6, "ja silence threshold is stricter than en at 0.6s")
-check(JA_SIL <= 0.8 and EN_SIL <= 0.8, "thresholds stay inside the 0.6-0.8s band")
+# 日语口径改为「允许最大延迟、一句完整才切」（2026-12-04 产品决定）：
+# 0.45 在真机仍切出 0.28–2.28s / 2–11 字碎片，所以抬到 1.0s，并且必须**高于**英语。
+# 英语/中文维持 0.6s——它们不是「整句优先」场景，切太迟只会让字幕拖尾。
+check(JA_SIL >= 0.9, "ja silence threshold >= 0.9s (whole-sentence policy)")
+check(JA_SIL > EN_SIL and JA_SIL > ZH_SIL, "ja waits longer than en/zh")
+check(0.5 <= EN_SIL <= 0.7 and 0.5 <= ZH_SIL <= 0.7, "en/zh stay in the 0.5-0.7s band")
+# fastCut 只对中/英生效：日语的 160ms 能量判定会把整句切成「やめ」这种碎片。
+check(
+    re.search(r'fastCut\s*&&\s*language\s*!=\s*"ja"', asr) is not None,
+    "ja is short-circuited out of fastCut",
+)
+# VAD 概率阈值按语种取：0.5f 是全局默认，日语降到 0.35f 才能检出气声。
+check(
+    re.search(r"threshold\s*=\s*vadThreshold,", asr) is not None
+    and re.search(r"VAD_THRESHOLD_JA\s*=\s*0\.3[0-9]f", asr) is not None,
+    "VAD threshold is per-language (ja lowered for whispered speech)",
+)
 check("minSilenceDuration = minSilence," in asr, "VadModelConfig consumes the per-lang value")
 check(
     re.search(r'"ja" -> MIN_SILENCE_DURATION_JA', asr) is not None

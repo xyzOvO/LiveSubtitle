@@ -76,6 +76,10 @@ REQUIRED = [
     "app/src/main/java/com/wo/livesub/core/SrtExporter.kt",
     "app/src/main/java/com/wo/livesub/core/Translator.kt",
     "app/src/main/java/com/wo/livesub/core/OverlayController.kt",
+    # 2026-12-04 新增：字幕落盘（保存开关 + 3 天保留）与中文同音纠错。
+    "app/src/main/java/com/wo/livesub/core/SettingsStore.kt",
+    "app/src/main/java/com/wo/livesub/core/SubtitleRecorder.kt",
+    "app/src/main/java/com/wo/livesub/core/ZhConfusions.kt",
     "app/src/main/res/layout/activity_main.xml",
     "app/src/main/res/layout/overlay_subtitle.xml",
     "app/src/main/res/values/colors.xml",
@@ -125,19 +129,29 @@ def check_manifest():
     lines = [line for line in text.splitlines()
              if "<uses-permission" in line and 'tools:node="remove"' not in line]
     perms = re.findall(r'<uses-permission\s+android:name="([^"]+)"', "\n".join(lines))
-    if "android.permission.INTERNET" in perms:
-        fail("Manifest: INTERNET must not be a real granted permission")
+    # v1.2 云档：INTERNET 是安装时授予的 normal 权限，声明是云翻译的前提。
+    # 「离线零联网」改由应用层保证：ApiConfig.enabled 默认 false 时不实例化网络客户端、不发请求。
+    if "android.permission.INTERNET" not in perms:
+        fail("Manifest: INTERNET missing (required by cloud translation)")
     for permission in [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
         "android.permission.POST_NOTIFICATIONS",
+        "android.permission.INTERNET",
     ]:
         if permission not in perms:
             fail("Manifest: missing permission " + permission)
-    if text.count('tools:node="remove"') < 2:
-        fail("Manifest: ORT injected permissions must be removed")
+    # 不允许「同一权限既 remove 又真实声明」的自相矛盾写法。
+    removed = set(re.findall(r'<uses-permission\s+android:name="([^"]+)"\s+tools:node="remove"', text))
+    if removed & set(perms):
+        fail("Manifest: permission both removed and granted: " + ", ".join(sorted(removed & set(perms))))
+    api_cfg = read(ROOT / "app/src/main/java/com/wo/livesub/core/ApiConfig.kt")
+    if 'p.getBoolean(KEY_ENABLED, false)' not in api_cfg:
+        fail("ApiConfig: cloud translation must default to OFF")
+    if 'class ApiTranslator' not in read(ROOT / "app/src/main/java/com/wo/livesub/core/ApiTranslator.kt"):
+        fail("ApiTranslator missing")
     if 'android:allowBackup="false"' not in text:
         fail("Manifest: allowBackup must be false")
     if 'android:usesCleartextTraffic="false"' not in text:
@@ -233,7 +247,7 @@ SNIPPETS = {
     ],
     "app/src/main/java/com/wo/livesub/core/AsrEngine.kt": [
         "fun create(context: Context, listener: AsrListener, lang: String?)",
-        "OfflineWhisperModelConfig", "VAD_WINDOW = 512", "DRAFT_INTERVAL_MS = 200L",
+        "OfflineWhisperModelConfig", "VAD_WINDOW = 512", "DRAFT_INTERVAL_MS = 400L", "DRAFT_INTERVAL_MS_JA = 900L",
     ],
     "app/src/main/java/com/wo/livesub/core/AudioCapture.kt": [
         "AudioPlaybackCaptureConfiguration.Builder",
@@ -262,7 +276,11 @@ def check_kotlin():
         for bad in bads:
             if bad in text:
                 fail("Kotlin " + rel + " stale '" + bad + "'")
+    # v1.2 云档允许 ApiConfig / ApiTranslator 含 https?:// URL；其余代码仍禁止硬编码 URL。
+    CLOUD_FILES = {"ApiConfig.kt", "ApiTranslator.kt"}
     for kt_path in (ROOT / "app/src/main/java").rglob("*.kt"):
+        if kt_path.name in CLOUD_FILES:
+            continue
         text = read(kt_path)
         if "http://" in text or "https://" in text:
             fail("Kotlin runtime must not contain URLs: " + str(kt_path.relative_to(ROOT)))

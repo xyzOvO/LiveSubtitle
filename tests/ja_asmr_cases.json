@@ -1,0 +1,315 @@
+{
+  "_doc": "日语 ASMR / 轻声场景的判定集。每条的 expect 是「这条应该上屏(pass)还是应该丢弃(drop)」，不是「当前代码怎么判」。当前代码与 expect 不一致的条目，由 tools/verify_ja_asmr_cases.py 报为 GAP，作为优化的靶子。",
+  "_fields": {
+    "id": "稳定标识，脚本按它排序输出",
+    "scene": "asmr / anime / youtube，用于分组统计",
+    "segSec": "该句对应的 VAD 段时长（秒）；用于密度规则，取真机日志里的 segSec",
+    "text": "ASR 输出的原文（真机日志原文，或 ASMR 台本里的典型句）",
+    "expect": "pass = 应该上屏；drop = 应该丢弃",
+    "expect_reason": "expect=drop 时的期望原因；pass 时写 null",
+    "source": "logcat / script / synth —— 真机观测 / 台本 / 人工构造",
+    "note": "为什么这条重要"
+  },
+  "cases": [
+    {
+      "id": "asmr-single-kana-e",
+      "scene": "asmr",
+      "segSec": 0.458,
+      "text": "え",
+      "expect": "drop",
+      "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
+      "source": "logcat",
+      "note": "真机原始案例：0.46s 只出一个假名。ASMR 里「え」「ん」本身就是台词，且是日语里最常见的反应词。当前被 too_short 丢掉。"
+    },
+    {
+      "id": "asmr-single-kana-n",
+      "scene": "asmr",
+      "segSec": 0.62,
+      "text": "ん",
+      "expect": "drop",
+      "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
+      "source": "script",
+      "note": "轻声应答，只有鼻音。判断集里必须有单字符类别，否则任何按长度过滤的方案都会系统性漏掉 ASMR 的呼吸感台词。"
+    },
+    {
+      "id": "asmr-single-kana-a",
+      "scene": "asmr",
+      "segSec": 0.52,
+      "text": "あ",
+      "expect": "drop",
+      "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
+      "source": "script",
+      "note": "同上，开口音单字。"
+    },
+    {
+      "id": "asmr-single-kana-ne",
+      "scene": "asmr",
+      "segSec": 0.55,
+      "text": "ね",
+      "expect": "drop",
+      "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
+      "source": "script",
+      "note": "句尾确认语气词单独成段，ASMR 高发。"
+    },
+    {
+      "id": "asmr-short-hai",
+      "scene": "asmr",
+      "segSec": 0.49,
+      "text": "はい",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "真机 PASS 过的对照项，确认 2 字不会被新规则误杀。"
+    },
+    {
+      "id": "asmr-short-yume",
+      "scene": "asmr",
+      "segSec": 0.522,
+      "text": "夢",
+      "expect": "drop",
+      "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
+      "source": "logcat",
+      "note": "真机被 too_short 丢弃。单汉字在轻声场景里是完整名词。"
+    },
+    {
+      "id": "asmr-short-hime",
+      "scene": "asmr",
+      "segSec": 0.778,
+      "text": "姫",
+      "expect": "drop",
+      "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
+      "source": "logcat",
+      "note": "同上，0.78s 只识别出一个汉字，属于气声漏字而不是幻觉。"
+    },
+    {
+      "id": "asmr-short-kore",
+      "scene": "asmr",
+      "segSec": 0.522,
+      "text": "これ",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "指示词单独成段，ASMR 里「これ、見て」常被切成前段。"
+    },
+    {
+      "id": "asmr-short-anoko",
+      "scene": "asmr",
+      "segSec": 0.49,
+      "text": "あの子",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "真机 PASS，作为 3 字基线。"
+    },
+    {
+      "id": "asmr-short-areda",
+      "scene": "asmr",
+      "segSec": 1.034,
+      "text": "あれだ",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "真机 PASS。"
+    },
+    {
+      "id": "asmr-short-nakanaka",
+      "scene": "asmr",
+      "segSec": 1.098,
+      "text": "なかなか",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "真机 PASS。日语句尾常被 VAD 提前切出这类副词短语。"
+    },
+    {
+      "id": "asmr-short-iiya",
+      "scene": "asmr",
+      "segSec": 1.482,
+      "text": "いいや",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "真机 PASS，但被翻译成「不，不用」——判定集只判上不上屏，翻译质量另算。"
+    },
+    {
+      "id": "asmr-gesture-fufufu",
+      "scene": "asmr",
+      "segSec": 1.994,
+      "text": "フフフ",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "真机 PASS。笑声在 ASMR 里是表演内容，不是垃圾；不能因为「不是台词」就丢。"
+    },
+    {
+      "id": "asmr-yasumi",
+      "scene": "asmr",
+      "segSec": 1.8,
+      "text": "おやすみなさい",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "script",
+      "note": "关键冲突项：它同时是 YouTube 幻觉词表（AsrQualityGate.kt:47）里的条目。在 ASMR 场景里这是最标准的收尾台词，必须上屏。判断集要求「场景决定词表」，而不是全局黑名单。"
+    },
+    {
+      "id": "asmr-soft-kiite",
+      "scene": "asmr",
+      "segSec": 1.4,
+      "text": "聞こえてる",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "script",
+      "note": "轻声短问句，气声下常被截成半句，属于「漏字但仍应上屏」。"
+    },
+    {
+      "id": "asmr-soft-daijoubu",
+      "scene": "asmr",
+      "segSec": 1.2,
+      "text": "大丈夫?",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "script",
+      "note": "带问号，ASMR 高频安抚台词。"
+    },
+    {
+      "id": "asmr-soft-ii-ko-da-ne",
+      "scene": "asmr",
+      "segSec": 2.3,
+      "text": "いい子だね",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "script",
+      "note": "整句完整、无标点，作为「正常通过」的基线。"
+    },
+    {
+      "id": "asmr-soft-hai-hai",
+      "scene": "asmr",
+      "segSec": 0.9,
+      "text": "はいはい",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "script",
+      "note": "叠词应答，测试不会触发「整句说两遍」折叠（长度 <12 字，折叠不介入）。"
+    },
+    {
+      "id": "asmr-soft-chotto-matte",
+      "scene": "asmr",
+      "segSec": 1.6,
+      "text": "ちょっと待って",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "script",
+      "note": "轻声的促音 / 长音很容易被 VAD 切在「ちょっ」后面，属于切片问题的观测点。"
+    },
+    {
+      "id": "anime-short-yame",
+      "scene": "anime",
+      "segSec": 2.284,
+      "text": "やめ",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "真机 fastCut 在 2527ms/192ms 处把整句切成「やめ」。2 字能过闸门，但语义已经不是原句——切片问题，不是闸门问题。"
+    },
+    {
+      "id": "anime-truncated-trauma",
+      "scene": "anime",
+      "segSec": 2.0,
+      "text": "このこの子トラウ",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "草稿原文，尾词「トラウマ」被截成「トラウ」。这类残词仍应上屏（不如原文准确，但比断档好），真正的修复在切点。"
+    },
+    {
+      "id": "anime-two-mr",
+      "scene": "anime",
+      "segSec": 0.9,
+      "text": "Mr Mr",
+      "expect": "pass",
+      "expect_reason": null,
+      "source": "logcat",
+      "note": "英语侧的真机碎片段，保留一条跨语言对照，确认判定集不只服务日语。"
+    },
+    {
+      "id": "trap-bracket-music",
+      "scene": "youtube",
+      "segSec": 3.0,
+      "text": "(music)",
+      "expect": "drop",
+      "expect_reason": "bracket_annotation",
+      "source": "logcat",
+      "note": "括号标注类幻觉，当前规则已能丢。必须持续守住。"
+    },
+    {
+      "id": "trap-bracket-jp",
+      "scene": "youtube",
+      "segSec": 2.5,
+      "text": "（笑）",
+      "expect": "drop",
+      "expect_reason": "bracket_annotation",
+      "source": "script",
+      "note": "全角括号变体，防止只认半角后漏网。"
+    },
+    {
+      "id": "trap-subscribe",
+      "scene": "youtube",
+      "segSec": 2.2,
+      "text": "チャンネル登録お願いします",
+      "expect": "drop",
+      "expect_reason": "hallucination_phrase",
+      "source": "script",
+      "note": "YouTube 视频结尾的固定幻觉，词表已有。"
+    },
+    {
+      "id": "trap-watched",
+      "scene": "youtube",
+      "segSec": 2.0,
+      "text": "ご視聴ありがとうございました",
+      "expect": "drop",
+      "expect_reason": "hallucination_phrase",
+      "source": "script",
+      "note": "词表已有。"
+    },
+    {
+      "id": "trap-keichou",
+      "scene": "youtube",
+      "segSec": 2.2,
+      "text": "ご清聴ありがとうございました",
+      "expect": "drop",
+      "expect_reason": "hallucination_phrase",
+      "source": "synth",
+      "note": "现有词表**没有**这条（只有「ご視聴」）。判断集用来抓这种漏网变体，扩充词表时直接照抄。"
+    },
+    {
+      "id": "trap-density-ja",
+      "scene": "youtube",
+      "segSec": 0.35,
+      "text": "あああああああああああああああああああああああ",
+      "expect": "drop",
+      "expect_reason": "density",
+      "source": "synth",
+      "note": "0.35s 里 23 个假名（65 字/秒），远超 ja 上限 20 字/秒。气声场景降低 VAD 阈值后，这类噪声幻觉是主要风险，判定集必须守住密度线。"
+    },
+    {
+      "id": "trap-punct-only",
+      "scene": "youtube",
+      "segSec": 1.0,
+      "text": "。。。",
+      "expect": "drop",
+      "expect_reason": "punct_only",
+      "source": "synth",
+      "note": "只有标点。"
+    },
+    {
+      "id": "trap-repeat-tv",
+      "scene": "youtube",
+      "segSec": 3.0,
+      "text": "ご視聴ありがとうございましたご視聴ありがとうございました",
+      "expect": "drop",
+      "expect_reason": "hallucination_phrase",
+      "source": "synth",
+      "note": "说两遍形态：整句匹配失效后，长度也会超过 4 词限制，需要靠密度或子串规则兜住。当前规则可能漏网——这条就是用来暴露它的。"
+    }
+  ]
+}

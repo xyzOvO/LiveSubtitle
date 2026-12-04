@@ -1,4 +1,4 @@
-# 构建产物
+﻿# 构建产物
 *.iml
 .gradle/
 .idea/
@@ -25,3 +25,10 @@ keystore.properties
 docs/superpowers/
 __pycache__/
 *.py[cod]
+
+# 编码事故的本地备份，不进版本库
+.recover/
+
+# 编码修复的临时对齐文件与安装日志
+*.aligned
+install.log
