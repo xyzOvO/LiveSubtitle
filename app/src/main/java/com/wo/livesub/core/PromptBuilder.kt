@@ -46,7 +46,7 @@ object PromptBuilder {
     /**
      * 术语表进 system：限 30 条，纯文本，绝不拼进 user（避免被当成待译内容）。
      *
-     * 只发「本窗口真的出现过」的条目（抄 asmr 项目 prompt-builder.ts 的 filterGlossary）：
+     * 只发「本窗口真的出现过」的条目（整表下发会让模型把不相干的术语硬塞进来）：
      * 全量塞进去会挤掉上下文，还会让模型硬套无关术语——错译人名多半是这么来的。
      */
     fun buildGlossaryHint(entries: List<TermGlossary.Entry>, windowText: String = ""): String {

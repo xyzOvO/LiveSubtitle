@@ -22,7 +22,6 @@
     <string name="api_thinking_hint">字幕场景建议「关闭」更快，「开启」更准但更慢，「自动」交给服务商决定。</string>
     <string name="api_warn_key">未填 API Key：若服务商需要鉴权，翻译会失败并回落本地</string>
     <string name="app_name">浮译</string>
-    <string name="asmr_mode">轻声 / ASMR 模式（日语）</string>
     <string name="bg_label_30">30%</string>
     <string name="bg_label_60">60%</string>
     <string name="bg_label_bare">纯文字</string>

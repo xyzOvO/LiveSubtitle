@@ -782,7 +782,7 @@ class SubtitleService : Service(), AsrListener {
      */
     private fun maybeTranslateDraft(text: String) {
         if (displayMode == DisplayMode.SOURCE_ONLY) return
-        // 纯气音直接本地出字：这类句子占 ASMR 场景很大一块，
+        // 纯气音直接本地出字：这类句子占轻语场景很大一块，
         // 送出去翻译既慢又每次都换说法（"嗯…" / "唔…" / "嗯哼"）。
         PhraseBook.pureBreath(text)?.let {
             SubtitleState.setDraftTranslation(it)

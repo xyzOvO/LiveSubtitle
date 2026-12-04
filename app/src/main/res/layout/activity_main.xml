@@ -140,7 +140,7 @@
                         android:text="@string/fast_cut"
                         android:textColor="@color/ink_teal" />
 
-                    <!-- ASMR/杞诲０锛氬皬闊抽噺杩戣窛绂荤殑鍦烘櫙锛岃瘑鍒槇鍊煎湪 AsrEngine 鍐呴儴鎸夎繖涓紑鍏冲垏妗?-->
+                    <!-- 轻语模式：小音量近距离的场景，识别阈值在 AsrEngine 内部按这个开关切换 -->
                     <Switch
                         android:id="@+id/switch_light_mode"
                         android:layout_width="match_parent"

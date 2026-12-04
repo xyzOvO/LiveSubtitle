@@ -1,10 +1,10 @@
 {
-  "_doc": "日语 ASMR / 轻声场景的判定集。每条的 expect 是「这条应该上屏(pass)还是应该丢弃(drop)」，不是「当前代码怎么判」。当前代码与 expect 不一致的条目，由 tools/verify_ja_asmr_cases.py 报为 GAP，作为优化的靶子。",
+  "_doc": "日语轻语场景的判定集。每条的 expect 是「这条应该上屏(pass)还是应该丢弃(drop)」，不是「当前代码怎么判」。当前代码与 expect 不一致的条目，由 tools/verify_light_mode_cases.py 报为 GAP，作为优化的靶子。",
   "_fields": {
     "id": "稳定标识，脚本按它排序输出",
-    "scene": "asmr / anime / youtube，用于分组统计",
+    "scene": "light / anime / youtube，用于分组统计",
     "segSec": "该句对应的 VAD 段时长（秒）；用于密度规则，取真机日志里的 segSec",
-    "text": "ASR 输出的原文（真机日志原文，或 ASMR 台本里的典型句）",
+    "text": "ASR 输出的原文（真机日志原文，或 轻声朗读类台本里的典型句）",
     "expect": "pass = 应该上屏；drop = 应该丢弃",
     "expect_reason": "expect=drop 时的期望原因；pass 时写 null",
     "source": "logcat / script / synth —— 真机观测 / 台本 / 人工构造",
@@ -12,28 +12,28 @@
   },
   "cases": [
     {
-      "id": "asmr-single-kana-e",
-      "scene": "asmr",
+      "id": "light-single-kana-e",
+      "scene": "light",
       "segSec": 0.458,
       "text": "え",
       "expect": "drop",
       "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
       "source": "logcat",
-      "note": "真机原始案例：0.46s 只出一个假名。ASMR 里「え」「ん」本身就是台词，且是日语里最常见的反应词。当前被 too_short 丢掉。"
+      "note": "真机原始案例：0.46s 只出一个假名。轻语里「え」「ん」本身就是台词，且是日语里最常见的反应词。当前被 too_short 丢掉。"
     },
     {
-      "id": "asmr-single-kana-n",
-      "scene": "asmr",
+      "id": "light-single-kana-n",
+      "scene": "light",
       "segSec": 0.62,
       "text": "ん",
       "expect": "drop",
       "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
       "source": "script",
-      "note": "轻声应答，只有鼻音。判断集里必须有单字符类别，否则任何按长度过滤的方案都会系统性漏掉 ASMR 的呼吸感台词。"
+      "note": "轻声应答，只有鼻音。判断集里必须有单字符类别，否则任何按长度过滤的方案都会系统性漏掉 轻语 的呼吸感台词。"
     },
     {
-      "id": "asmr-single-kana-a",
-      "scene": "asmr",
+      "id": "light-single-kana-a",
+      "scene": "light",
       "segSec": 0.52,
       "text": "あ",
       "expect": "drop",
@@ -42,18 +42,18 @@
       "note": "同上，开口音单字。"
     },
     {
-      "id": "asmr-single-kana-ne",
-      "scene": "asmr",
+      "id": "light-single-kana-ne",
+      "scene": "light",
       "segSec": 0.55,
       "text": "ね",
       "expect": "drop",
       "expect_reason": "单字/纯气声不上字幕（用户 2026-12-04 要求）",
       "source": "script",
-      "note": "句尾确认语气词单独成段，ASMR 高发。"
+      "note": "句尾确认语气词单独成段，轻语里高发。"
     },
     {
-      "id": "asmr-short-hai",
-      "scene": "asmr",
+      "id": "light-short-hai",
+      "scene": "light",
       "segSec": 0.49,
       "text": "はい",
       "expect": "pass",
@@ -62,8 +62,8 @@
       "note": "真机 PASS 过的对照项，确认 2 字不会被新规则误杀。"
     },
     {
-      "id": "asmr-short-yume",
-      "scene": "asmr",
+      "id": "light-short-yume",
+      "scene": "light",
       "segSec": 0.522,
       "text": "夢",
       "expect": "drop",
@@ -72,8 +72,8 @@
       "note": "真机被 too_short 丢弃。单汉字在轻声场景里是完整名词。"
     },
     {
-      "id": "asmr-short-hime",
-      "scene": "asmr",
+      "id": "light-short-hime",
+      "scene": "light",
       "segSec": 0.778,
       "text": "姫",
       "expect": "drop",
@@ -82,18 +82,18 @@
       "note": "同上，0.78s 只识别出一个汉字，属于气声漏字而不是幻觉。"
     },
     {
-      "id": "asmr-short-kore",
-      "scene": "asmr",
+      "id": "light-short-kore",
+      "scene": "light",
       "segSec": 0.522,
       "text": "これ",
       "expect": "pass",
       "expect_reason": null,
       "source": "logcat",
-      "note": "指示词单独成段，ASMR 里「これ、見て」常被切成前段。"
+      "note": "指示词单独成段，轻语里「これ、見て」常被切成前段。"
     },
     {
-      "id": "asmr-short-anoko",
-      "scene": "asmr",
+      "id": "light-short-anoko",
+      "scene": "light",
       "segSec": 0.49,
       "text": "あの子",
       "expect": "pass",
@@ -102,8 +102,8 @@
       "note": "真机 PASS，作为 3 字基线。"
     },
     {
-      "id": "asmr-short-areda",
-      "scene": "asmr",
+      "id": "light-short-areda",
+      "scene": "light",
       "segSec": 1.034,
       "text": "あれだ",
       "expect": "pass",
@@ -112,8 +112,8 @@
       "note": "真机 PASS。"
     },
     {
-      "id": "asmr-short-nakanaka",
-      "scene": "asmr",
+      "id": "light-short-nakanaka",
+      "scene": "light",
       "segSec": 1.098,
       "text": "なかなか",
       "expect": "pass",
@@ -122,8 +122,8 @@
       "note": "真机 PASS。日语句尾常被 VAD 提前切出这类副词短语。"
     },
     {
-      "id": "asmr-short-iiya",
-      "scene": "asmr",
+      "id": "light-short-iiya",
+      "scene": "light",
       "segSec": 1.482,
       "text": "いいや",
       "expect": "pass",
@@ -132,28 +132,28 @@
       "note": "真机 PASS，但被翻译成「不，不用」——判定集只判上不上屏，翻译质量另算。"
     },
     {
-      "id": "asmr-gesture-fufufu",
-      "scene": "asmr",
+      "id": "light-gesture-fufufu",
+      "scene": "light",
       "segSec": 1.994,
       "text": "フフフ",
       "expect": "pass",
       "expect_reason": null,
       "source": "logcat",
-      "note": "真机 PASS。笑声在 ASMR 里是表演内容，不是垃圾；不能因为「不是台词」就丢。"
+      "note": "真机 PASS。笑声在 轻语里是表演内容，不是垃圾；不能因为「不是台词」就丢。"
     },
     {
-      "id": "asmr-yasumi",
-      "scene": "asmr",
+      "id": "light-yasumi",
+      "scene": "light",
       "segSec": 1.8,
       "text": "おやすみなさい",
       "expect": "pass",
       "expect_reason": null,
       "source": "script",
-      "note": "关键冲突项：它同时是 YouTube 幻觉词表（AsrQualityGate.kt:47）里的条目。在 ASMR 场景里这是最标准的收尾台词，必须上屏。判断集要求「场景决定词表」，而不是全局黑名单。"
+      "note": "关键冲突项：它同时是 YouTube 幻觉词表（AsrQualityGate.kt:47）里的条目。在 轻语场景里这是最标准的收尾台词，必须上屏。判断集要求「场景决定词表」，而不是全局黑名单。"
     },
     {
-      "id": "asmr-soft-kiite",
-      "scene": "asmr",
+      "id": "light-soft-kiite",
+      "scene": "light",
       "segSec": 1.4,
       "text": "聞こえてる",
       "expect": "pass",
@@ -162,18 +162,18 @@
       "note": "轻声短问句，气声下常被截成半句，属于「漏字但仍应上屏」。"
     },
     {
-      "id": "asmr-soft-daijoubu",
-      "scene": "asmr",
+      "id": "light-soft-daijoubu",
+      "scene": "light",
       "segSec": 1.2,
       "text": "大丈夫?",
       "expect": "pass",
       "expect_reason": null,
       "source": "script",
-      "note": "带问号，ASMR 高频安抚台词。"
+      "note": "带问号，轻语 高频安抚台词。"
     },
     {
-      "id": "asmr-soft-ii-ko-da-ne",
-      "scene": "asmr",
+      "id": "light-soft-ii-ko-da-ne",
+      "scene": "light",
       "segSec": 2.3,
       "text": "いい子だね",
       "expect": "pass",
@@ -182,8 +182,8 @@
       "note": "整句完整、无标点，作为「正常通过」的基线。"
     },
     {
-      "id": "asmr-soft-hai-hai",
-      "scene": "asmr",
+      "id": "light-soft-hai-hai",
+      "scene": "light",
       "segSec": 0.9,
       "text": "はいはい",
       "expect": "pass",
@@ -192,8 +192,8 @@
       "note": "叠词应答，测试不会触发「整句说两遍」折叠（长度 <12 字，折叠不介入）。"
     },
     {
-      "id": "asmr-soft-chotto-matte",
-      "scene": "asmr",
+      "id": "light-soft-chotto-matte",
+      "scene": "light",
       "segSec": 1.6,
       "text": "ちょっと待って",
       "expect": "pass",

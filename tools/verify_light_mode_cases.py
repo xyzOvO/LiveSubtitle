@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""日语 ASMR 判定集回归（纯静态，不加载 ONNX、不需要设备）。
+"""日语 轻语模式 判定集回归（纯静态，不加载 ONNX、不需要设备）。
 
 做什么：
 1. 从 AsrQualityGate.kt 抓真实常量与词表（densityLimit、HALLUCINATION_PHRASES、最短字数），
-   用 Python 复刻当前判定规则，跑 tests/ja_asmr_cases.json；
+   用 Python 复刻当前判定规则，跑 tests/ja_light_mode_cases.json；
 2. 把「判定集期望」与「当前代码判定」不一致的条目报成 GAP，并分两类：
    MISS = 应该上屏却被丢（体验损失：漏译 / 断档）
    LEAK = 应该丢掉却上屏（体验损失：幻觉台词）
-3. 静态检查 ASMR 参数档是否已落地（VAD 阈值按语种、ja 最短字数、ja 是否短路 fastCut）。
+3. 静态检查 轻语参数档是否已落地（VAD 阈值按语种、ja 最短字数、ja 是否短路 fastCut）。
    尚未落地时输出 PENDING，不算 FAIL —— 这份集子在改代码前后都能跑，用于对比。
 
 退出码：0 = 无 GAP 且无 FAIL；1 = 有 GAP（--strict 时）或静态契约被破坏。
 
 用法：
-    python tools/verify_ja_asmr_cases.py
-    python tools/verify_ja_asmr_cases.py --strict     # 有 GAP 也返回 1
-    python tools/verify_ja_asmr_cases.py -v           # 逐条打印判定
+    python tools/verify_light_mode_cases.py
+    python tools/verify_light_mode_cases.py --strict     # 有 GAP 也返回 1
+    python tools/verify_light_mode_cases.py -v           # 逐条打印判定
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ import unicodedata
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GATE_REL = "app/src/main/java/com/wo/livesub/core/AsrQualityGate.kt"
 ASR_REL = "app/src/main/java/com/wo/livesub/core/AsrEngine.kt"
-CASES_REL = "tests/ja_asmr_cases.json"
+CASES_REL = "tests/ja_light_mode_cases.json"
 
 NON_WORD = re.compile(r"[^\w]+", re.UNICODE)
 NON_TOKEN = re.compile(r"[^\w']+", re.UNICODE)
@@ -67,7 +67,7 @@ def main() -> int:
     ja_limit = ja_density_limit(gate_src)
 
     # ---------- 复刻当前判定 ----------
-    asmr_override = {"おやすみなさい"}
+    light_exempt = {"おやすみなさい"}
     breath = kotlin_string_set(gate_src, "BREATH_ONLY")
 
     def half_of(s: str) -> str:
@@ -77,7 +77,7 @@ def main() -> int:
         h = n // 2
         return s[:h] if s[:h] == s[h:] else s
 
-    def gate(text: str, seg_sec: float, lang: str, asmr: bool) -> tuple[str, str | None]:
+    def gate(text: str, seg_sec: float, lang: str, light: bool) -> tuple[str, str | None]:
         t = text.strip()
         if not t:
             return "", "empty"
@@ -94,8 +94,8 @@ def main() -> int:
         if len(normalized.split(" ")) <= 4 and (
             normalized in halluc or half_of(normalized) in halluc
         ):
-            asmr_line = asmr and lang == "ja" and normalized in asmr_override
-            if not asmr_line:
+            light_line = light and lang == "ja" and normalized in light_exempt
+            if not light_line:
                 return t, "hallucination_phrase"
         effective = max(seg_sec, 0.3)
         density = len(t) / effective
@@ -115,7 +115,7 @@ def main() -> int:
 
     for c in cases:
         text_out, reason = gate(
-            c["text"], float(c["segSec"]), c.get("lang", "ja"), c.get("scene") == "asmr"
+            c["text"], float(c["segSec"]), c.get("lang", "ja"), c.get("scene") == "light"
         )
         actual = "pass" if reason is None else "drop"
         if actual == c["expect"]:
@@ -152,7 +152,7 @@ def main() -> int:
     print(f"幻觉漏网率（应丢却上屏）：{len(leaks)}/{n_drop} = {leak_rate:.1f}%")
 
     if misses:
-        print("\n[GAP-MISS] 应该上屏却被丢弃（ASMR 断档的主因）：")
+        print("\n[GAP-MISS] 应该上屏却被丢弃（轻语断档的主因）：")
         for r in misses:
             print(f"  - {r['id']:<26} {r['text']!r:<22} reason={r['reason']:<12} segSec={r['segSec']}")
     if leaks:
@@ -160,8 +160,8 @@ def main() -> int:
         for r in leaks:
             print(f"  - {r['id']:<26} {r['text']!r:<22} reason=None         segSec={r['segSec']}")
 
-    # ---------- ASMR 参数档落地检查（PENDING 不算失败） ----------
-    print("\n[静态检查] ASMR 参数档：")
+    # ---------- 轻语参数档落地检查（PENDING 不算失败） ----------
+    print("\n[静态检查] 轻语参数档：")
     pending = 0
 
     def check(name: str, ok_: bool) -> None:

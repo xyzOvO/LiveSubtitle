@@ -113,7 +113,7 @@ internal object AsrQualityGate {
         val text = raw.trim()
         if (text.isEmpty()) return Verdict("", "empty")
         // 单字气音（「う」「ん」「啊」「嗯」）在字幕上是噪声不是信息：一律不收。
-        // 代价是 ASMR 里真·单字台词也会被挡，但那种句子本身没有可读内容，用户明确要求屏蔽。
+        // 代价是轻语里真·单字台词也会被挡，但那种句子本身没有可读内容，用户明确要求屏蔽。
         val minChars = 2
         if (text.length < minChars) return Verdict(text, "too_short")
         // 双字的纯气声/感叹词同样挡掉：日语长音重复、英语 uh/um/hmm 都不能当字幕。
