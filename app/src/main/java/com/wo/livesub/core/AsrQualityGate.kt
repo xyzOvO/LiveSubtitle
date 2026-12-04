@@ -43,9 +43,17 @@ internal object AsrQualityGate {
         "amaraorg",
         "transcribed by",
         "ご視聴ありがとうございました",
+        // 「ご清聴」是同一类收尾幻觉的变体，2026-12-04 判断集里实测漏网。
+        "ご清聴ありがとうございました",
         "チャンネル登録お願いします",
         "おやすみなさい"
     )
+
+    /**
+     * 轻语模式里这些「幻觉短语」其实是固定台词（耳语视频的固定收尾）。
+     * 只在开启轻语模式时豁免，三语通用；普通视频结尾仍按幻觉丢弃。
+     */
+    private val LIGHT_TALK_EXEMPT = setOf("おやすみなさい")
 
     /**
      * 英语高频词：虚词 + 最常用动词/形容词。
@@ -78,6 +86,20 @@ internal object AsrQualityGate {
         "wrong", "sure", "okay", "sorry", "ready", "happy", "sad", "crazy", "fine"
     )
 
+    /**
+     * 纯气声/感叹词：这些词在字幕里没有信息量，只会在画面上跳。
+     * 只收「整句就是气声」的情况，句中出现不影响。
+     */
+    private val BREATH_ONLY = setOf(
+        "ああ", "あー", "あぁ", "ええ", "えー", "えぇ", "うん", "うー", "んん", "んー",
+        "はぁ", "はあ", "ふぅ", "ふー", "すぅ", "すー", "うう", "おお", "おー",
+        "啊", "嗯", "哦", "唔", "诶", "呃",
+        "ah", "oh", "uh", "um", "hmm", "mm", "mhm", "eh", "er"
+    )
+
+    /** 去掉标点与空白后的小写形式，用于气声词整句比对。 */
+    private fun normalized0(raw: String): String = NON_WORD.replace(raw.lowercase(), "").trim()
+
     private val WHITESPACE = Regex("\\s+")
     private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
     private val NON_TOKEN = Regex("[^\\p{L}\\p{N}']")
@@ -85,11 +107,17 @@ internal object AsrQualityGate {
     /**
      * @param segSec 该段音频时长（秒），含 VAD 尾部静音，所以只会偏大、不会偏小，
      *               用它算字符密度是偏保守的估计。
+     * @param lightMode 轻语模式：放宽短句判据、豁免固定收尾台词；中/英/日都适用。
      */
-    fun check(raw: String, segSec: Float, lang: String): Verdict {
+    fun check(raw: String, segSec: Float, lang: String, lightMode: Boolean = false): Verdict {
         val text = raw.trim()
         if (text.isEmpty()) return Verdict("", "empty")
-        if (text.length < 2) return Verdict(text, "too_short")
+        // 单字气音（「う」「ん」「啊」「嗯」）在字幕上是噪声不是信息：一律不收。
+        // 代价是 ASMR 里真·单字台词也会被挡，但那种句子本身没有可读内容，用户明确要求屏蔽。
+        val minChars = 2
+        if (text.length < minChars) return Verdict(text, "too_short")
+        // 双字的纯气声/感叹词同样挡掉：日语长音重复、英语 uh/um/hmm 都不能当字幕。
+        if (BREATH_ONLY.contains(normalized0(text))) return Verdict(text, "breath")
 
         val normalized = NON_WORD.replace(text.lowercase(), " ").trim()
         if (normalized.isEmpty()) return Verdict(text, "punct_only")
@@ -101,8 +129,16 @@ internal object AsrQualityGate {
         }
 
         // 整句等价于已知幻觉短语（限短句，避免误伤 "thank you for coming" 这类正常台词）。
-        if (normalized.split(' ').size <= 4 && HALLUCINATION_PHRASES.contains(normalized)) {
-            return Verdict(text, "hallucination_phrase")
+        if (normalized.split(' ').size <= 4 && (
+                HALLUCINATION_PHRASES.contains(normalized) ||
+                    // 「整句说两遍」形态：整串匹配必然失效，先折半再比。
+                    HALLUCINATION_PHRASES.contains(halfOf(normalized))
+                )
+        ) {
+        // 豁免：轻语模式下的固定收尾台词（おやすみなさい）。
+        // 同一句在 YouTube 结尾是幻觉、在耳语视频里是台词，只能靠场景开关区分。
+        val lightLine = lightMode && normalized in LIGHT_TALK_EXEMPT
+        if (!lightLine) return Verdict(text, "hallucination_phrase")
         }
 
         // 幻听常在一小段音频里塞进大量文字；语言不同，合理上限也不同。
@@ -145,7 +181,9 @@ internal object AsrQualityGate {
         // 3–4 个词、每个都首字母大写、一个虚词都没有：这是 whisper 对非目标语言的
         // 逐词听写形态（"Meika Minasura Tanga"）。门槛不能再降——"Three days later."
         // 同样没有虚词，但只有首词大写，属于正常旁白。
-        if (finalWords.size in 3..4 && functionHits == 0 &&
+        // 轻语模式例外：耳语场景出现人名/地名的概率高，这条会把真台词当垃圾丢掉，
+        // 所以轻语时整条跳过（下面那条 caps 比例规则仍然生效，兜住真正的大写噪声）。
+        if (!lightMode && finalWords.size in 3..4 && functionHits == 0 &&
             finalWords.all { it.firstOrNull()?.isUpperCase() == true }
         ) {
             return Verdict(result, "proper_noun_burst n=${finalWords.size}", note)
@@ -159,6 +197,17 @@ internal object AsrQualityGate {
         }
 
         return Verdict(result, null, note)
+    }
+
+    /**
+     * 「同一句连说两遍」的形态：归一化串正好是某个整串的两倍时返回单份，否则原样返回。
+     * 只做等长对折，不做模糊匹配——宁可漏掉一条，也不能把正常台词折掉。
+     */
+    private fun halfOf(s: String): String {
+        val n = s.length
+        if (n < 8 || n % 2 != 0) return s
+        val half = n / 2
+        return if (s.regionMatches(0, s, half, half)) s.substring(0, half) else s
     }
 
     /**

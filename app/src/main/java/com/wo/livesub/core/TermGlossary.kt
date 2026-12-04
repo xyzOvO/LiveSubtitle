@@ -44,8 +44,21 @@ object TermGlossary {
             .toList()
     }
 
+    /**
+     * 内置译名（真实测出来的高频不一致）。
+     *
+     * 2026-12-04 真机：同一部纪录片里 capybara 先译「卡皮巴拉」、后译「水豚」，
+     * 用户看到的是同一只动物换了名字。这类「不同叫法指同一物」的词，模型没有跨句记忆，
+     * 只能靠后处理统一。只放确定的，别把有歧义的词塞进来。
+     */
+    private val BUILTIN = listOf(
+        Entry("水豚", listOf("卡皮巴拉", "水猪", "水芭拉")),
+        Entry("蜘蛛", listOf("蛛形纲动物")),
+        Entry("章鱼", listOf("八爪鱼"))
+    )
+
     fun load(context: Context): List<Entry> =
-        parse(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_RAW, "") ?: "")
+        BUILTIN + parse(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_RAW, "") ?: "")
 
     fun loadRaw(context: Context): String =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_RAW, "") ?: ""
@@ -59,7 +72,8 @@ object TermGlossary {
     fun registerListener(context: Context, listener: (List<Entry>) -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val cb = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-            if (key == KEY_RAW) listener(parse(p.getString(KEY_RAW, "") ?: ""))
+            // 只发用户那一段会把内置译名丢掉，这里连着内置一起重算。
+            if (key == KEY_RAW) listener(BUILTIN + parse(p.getString(KEY_RAW, "") ?: ""))
         }
         prefs.registerOnSharedPreferenceChangeListener(cb)
         return cb
